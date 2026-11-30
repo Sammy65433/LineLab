@@ -280,12 +280,22 @@ const appHandler = async (req, res) => {
           const pred = predictOver({ games: logs, stat: statKey, line: prop.line, minThreshold: minMinutes, opponentRank: midRank, totalTeams: total, homeAway: 'home', h2hGamesList: [] });
           const imp = impliedProbability(prop.overOdds);
           const edge = imp !== null ? pred.probability - imp : null;
+          // EV per $100 stake
+          let ev = null, evRoi = null;
+          if (imp !== null && pred) {
+            const decOdds = prop.overOdds > 0 ? (prop.overOdds/100 + 1) : (100/Math.abs(prop.overOdds) + 1);
+            const stake = 100;
+            const amountWon = stake * (decOdds - 1);
+            const amountLost = stake;
+            ev = pred.probability * amountWon - (1 - pred.probability) * amountLost;
+            evRoi = ev / stake;
+          }
           entries.push({
             sport: sp, date, gameId: prop.gameId, playerId: prop.playerId, playerName: prop.playerName,
             team: prop.team, market: prop.market, stat: statKey, line: prop.line, overOdds: prop.overOdds,
             generated: prop.generated || false,
             hitRate: hr, window: `L${window}`,
-            prediction: pred, edge, impliedProb: imp,
+            prediction: pred, edge, impliedProb: imp, ev, evRoi,
             reason: null,
           });
         }

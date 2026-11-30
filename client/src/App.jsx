@@ -602,6 +602,21 @@ function BoardPage({ sport: sportProp }) {
           <div className="warn" style={{marginTop:8}}>Estimated, not guaranteed</div>
         </div>
       )}
+      {data && data.entries && data.entries.filter(e=>e.ev>0).length > 0 && (
+        <div className="panel">
+          <h3>💰 +EV Bets (positive expected value)</h3>
+          <div className="grid">
+            {data.entries.filter(e=>e.ev>0).slice(0,6).map((e,i) => (
+              <div className="card" key={i}>
+                <div style={{fontWeight:700}}>{e.playerName} — {STAT_LABEL[e.stat]} {e.line}+</div>
+                <div className="muted">Odds {e.overOdds} | EV ${e.ev.toFixed(2)} per $100 | Edge {(e.edge*100).toFixed(1)}%</div>
+                <div className="muted">Model prob {(e.prediction.probability*100).toFixed(1)}% vs implied {(e.impliedProb*100).toFixed(1)}%</div>
+                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {data && (
         <div className="panel">
           <div className="muted">{data.count} props</div>
@@ -618,19 +633,19 @@ function BoardPage({ sport: sportProp }) {
                 <thead>
                   <tr>
                     <th>Sport</th><th>Player</th><th>Stat</th><th>Line</th><th>Odds</th>
-                    <th>Hit rate</th><th>Proj</th><th>Prob</th><th>Edge</th>
+                    <th>Hit rate</th><th>Proj</th><th>Prob</th><th>Edge</th><th>EV ($100)</th>
                   </tr>
                 </thead>
                 <tbody>
                   {Object.keys(bySport).sort().map(sp => (
                     <React.Fragment key={sp}>
                       <tr style={{background:'#1e3a5f'}}>
-                        <td colSpan={9} style={{fontWeight:700,color:'#93c5fd'}}>{sp}</td>
+                        <td colSpan={10} style={{fontWeight:700,color:'#93c5fd'}}>{sp}</td>
                       </tr>
                       {Object.keys(bySport[sp]).sort().map(team => (
                         <React.Fragment key={sp+'-'+team}>
                           <tr style={{background:'var(--panel2)'}}>
-                            <td colSpan={9} style={{fontWeight:700}}>{team}</td>
+                            <td colSpan={10} style={{fontWeight:700}}>{team}</td>
                           </tr>
                           {bySport[sp][team].map((e,i) => (
                             <tr key={sp+'-'+team+'-'+i}>
@@ -643,6 +658,7 @@ function BoardPage({ sport: sportProp }) {
                               <td>{e.prediction.projected}</td>
                               <td>{(e.prediction.probability*100).toFixed(1)}%</td>
                               <td className={e.edge>0?'value-pos':'value-neg'}>{e.edge !== null ? (e.edge*100).toFixed(1)+'%' : '-'}</td>
+                              <td className={e.ev>0?'value-pos':'value-neg'}>{e.ev !== null ? '$'+e.ev.toFixed(2) : '-'}</td>
                             </tr>
                           ))}
                         </React.Fragment>
