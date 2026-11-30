@@ -387,7 +387,7 @@ function statValueSafe(g, stat) {
 }
 
 function BoardPage() {
-  const [sport, setSport] = useState('ALL');
+  const [sport, setSport] = useState('NBA');
   const [stat, setStat] = useState('');
   const [minHitRate, setMinHitRate] = useState(0);
   const [window, setWindow] = useState(10);
@@ -397,6 +397,7 @@ function BoardPage() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState(null);
   const [weeklyPra, setWeeklyPra] = useState(null);
+  const [dailyPra, setDailyPra] = useState(null);
 
   const load = async () => {
     setLoading(true); setErr(null);
@@ -443,8 +444,24 @@ function BoardPage() {
             <option value="edge">Edge</option>
           </select>
           <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
+          <button onClick={() => api.recommendedPra(sport==='ALL'?'NBA':sport, 'day', 15).then(setDailyPra).catch(()=>{})}>Recommended PRA</button>
         </div>
       </div>
+      {dailyPra && dailyPra.recommended && dailyPra.recommended.length > 0 && (
+        <div className="panel">
+          <h3>Recommended PRA picks for today</h3>
+          <div className="grid">
+            {dailyPra.recommended.map((rp,i) => (
+              <div className="card" key={i}>
+                <div style={{fontWeight:700}}>{rp.playerName} ({rp.team}) — PRA {rp.line}+{rp.opponent ? ` vs ${rp.opponent}` : ''}</div>
+                <div className="muted">Avg PRA {rp.avgPra} in {rp.avgMinutes} MPG | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
+                <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
+                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {weeklyPra && weeklyPra.recommended && weeklyPra.recommended.length > 0 && (
         <div className="panel">
           <h3>Weekly PRA watchlist (top by season PRA)</h3>

@@ -290,6 +290,10 @@ const appHandler = async (req, res) => {
           });
         }
       }
+      // dedup by player+stat+line
+      const seen = new Set();
+      const deduped = entries.filter(e => { const k = e.playerId+'|'+e.stat+'|'+e.line; if (seen.has(k)) return false; seen.add(k); return true; });
+      entries.length = 0; entries.push(...deduped);
       if (sort === 'edge') entries.sort((a,b) => (b.edge||-99) - (a.edge||-99));
       else entries.sort((a,b) => b.hitRate.pct - a.hitRate.pct);
       const bestSet = new Set(entries.slice(0, 5));
@@ -302,8 +306,8 @@ const appHandler = async (req, res) => {
           opponent: null,
         }, useLLM);
       }
-      const seen = new Set();
-      const unique = entries.filter(e => { const k = e.playerId + '|' + e.stat; if (seen.has(k)) return false; seen.add(k); return true; });
+      const seen2 = new Set();
+      const unique = entries.filter(e => { const k = e.playerId + '|' + e.stat; if (seen2.has(k)) return false; seen2.add(k); return true; });
       const praEntries = unique.filter(e => e.stat === 'pra');
       const pool = praEntries.length >= 3 ? praEntries : unique;
       const bestPicks = pool.slice(0, 5).map(e => ({ playerName: e.playerName, sport: e.sport, stat: e.stat, line: e.line, edge: e.edge, hitRate: e.hitRate, reason: e.reason }));
