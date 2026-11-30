@@ -494,6 +494,7 @@ function BoardPage({ sport: sportProp }) {
   const [sport, setSport] = useState(sportProp || 'NBA');
   useEffect(() => { setSport(sportProp || 'NBA'); }, [sportProp]);
   const [stat, setStat] = useState('');
+  const [teamFilter, setTeamFilter] = useState('');
   const [minHitRate, setMinHitRate] = useState(0);
   const [window, setWindow] = useState(10);
   const [sort, setSort] = useState('hitRate');
@@ -636,7 +637,8 @@ function BoardPage({ sport: sportProp }) {
           <div className="muted">{data.count} props</div>
           {(() => {
             const bySport = {};
-            for (const e of data.entries) {
+            const filteredEntries = teamFilter ? data.entries.filter(e => e.team === teamFilter) : data.entries;
+            for (const e of filteredEntries) {
               if (!bySport[e.sport]) bySport[e.sport] = {};
               const team = e.team || 'Unknown';
               if (!bySport[e.sport][team]) bySport[e.sport][team] = [];
