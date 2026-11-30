@@ -578,22 +578,6 @@ function BoardPage({ sport: sportProp }) {
           <div className="grid">
             {weeklyPra.recommended.map((rp,i) => (
               <div className="card" key={i}>
-                <div style={{fontWeight:700,display:'inline'}}>{rp.playerName} ({rp.team}) — PRA {rp.line}+{rp.opponent ? ` vs ${rp.opponent}` : ''}{rp.homeAway ? ` (${rp.homeAway})` : ''}</div>
-                <div className="muted">Avg PRA {rp.avgPra} in {rp.avgMinutes} MPG | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
-                <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
-                {rp.injury && <div className="warn">Injury: {rp.injury.status}</div>}
-                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {weeklyPra && weeklyPra.recommended && weeklyPra.recommended.length > 0 && (
-        <div className="panel">
-          <h3>Weekly PRA watchlist (top by season PRA)</h3>
-          <div className="grid">
-            {weeklyPra.recommended.map((rp,i) => (
-              <div className="card" key={i}>
                 <div style={{fontWeight:700}}>{rp.playerName} ({rp.team}) — PRA {rp.line}+{rp.opponent ? ` vs ${rp.opponent}` : ''}{rp.homeAway ? ` (${rp.homeAway})` : ''}</div>
                 <div className="muted">Avg PRA {rp.avgPra} in {rp.avgMinutes} MPG | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
                 <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
