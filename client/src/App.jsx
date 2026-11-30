@@ -477,8 +477,7 @@ function BoardPage({ sport: sportProp }) {
             <option value="">Any</option>
             {[...NBA_STATS,...NFL_STATS].map(s => <option key={s} value={s}>{STAT_LABEL[s]}</option>)}
           </select>
-          <label>Min hit rate</label>
-          <input type="number" step="0.1" value={minHitRate} onChange={e=>setMinHitRate(Number(e.target.value))} style={{width:70}} />
+
           <label>Window</label>
           <select value={window} onChange={e=>setWindow(Number(e.target.value))}>
             <option value={15}>L15</option>
