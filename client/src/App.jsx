@@ -491,7 +491,10 @@ function PlayerPage({ sport: sportProp }) {
 }
 
 function statValueSafe(g, stat) {
-  const map = { points:'points', rebounds:'rebounds', assists:'assists', pra:'pra', passYards:'passYards', rushYards:'rushYards', recYards:'recYards', passRushYards:'passRushYards' };
+  if (stat === 'rushRecYards') return (Number(g.rushYards)||0) + (Number(g.recYards)||0);
+  if (stat === 'passRushYards') return (Number(g.passYards)||0) + (Number(g.rushYards)||0);
+  if (stat === 'anytimeTD') return ((g.passTD||0)+(g.rushTD||0)+(g.recTD||0)) >= 1 ? 1 : 0;
+  const map = { points:'points', rebounds:'rebounds', assists:'assists', pra:'pra', passYards:'passYards', rushYards:'rushYards', recYards:'recYards' };
   const key = map[stat] || stat;
   if (g[key] !== undefined && g[key] !== null) return Number(g[key]);
   const snake = String(stat).replace(/([A-Z])/g,'_$1').toLowerCase();
