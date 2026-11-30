@@ -464,7 +464,7 @@ function BoardPage() {
           </div>
         </div>
       )}
-      {nflPra && nflPra.recommended && nflPra.recommended.length > 0 && (
+      {sport !== 'NBA' && nflPra && nflPra.recommended && nflPra.recommended.length > 0 && (
         <div className="panel">
           <h3>NFL recommended props (pass/rush/rec)</h3>
           <div className="grid">
