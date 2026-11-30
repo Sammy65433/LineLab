@@ -19,10 +19,26 @@ function HitBadge({ pct }) {
 }
 
 export default function App() {
+  const [showWelcome, setShowWelcome] = useState(true);
   const [sport, setSport] = useState('NBA');
   const [view, setView] = useState('board');
+  useEffect(() => { setView('board'); }, [sport]);
   const [source, setSource] = useState('');
   useEffect(() => { fetch('/api/source').then(r=>r.json()).then(d=>setSource(d.nba || 'unknown')).catch(()=>{}); }, []);
+  if (showWelcome) {
+    return (
+      <div style={{position:'fixed',inset:0,background:'radial-gradient(ellipse at center, #1e1b4b 0%, #0b1020 100%)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:9999}}>
+        <div style={{textAlign:'center',maxWidth:600,padding:40}}>
+          <h1 style={{fontSize:48,background:'linear-gradient(90deg,#22d3ee,#8b5cf6,#ec4899)',WebkitBackgroundClip:'text',backgroundClip:'text',color:'transparent',marginBottom:16}}>LineLab</h1>
+          <p style={{color:'#a5b4fc',fontSize:18,marginBottom:24}}>AI-powered prop research for NBA & NFL. Hit rates, predictions, value flags, and daily boards — all in one place.</p>
+          <button onClick={()=>setShowWelcome(false)} style={{padding:'12px 32px',fontSize:16,borderRadius:12,border:'none',background:'linear-gradient(90deg,#6366f1,#8b5cf6)',color:'#fff',cursor:'pointer',boxShadow:'0 0 20px rgba(99,102,241,0.5)'}}>
+            Enter LineLab
+          </button>
+          <div style={{marginTop:24,fontSize:12,color:'#64748b'}}>Data source: ESPN live · Estimated, not guaranteed</div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="app" style={{display:'flex',gap:16}}>
       <aside style={{width:200,flexShrink:0}}>
