@@ -513,7 +513,6 @@ const appHandler = async (req, res) => {
       for (const dt of dates) { const sched = await getSchedule(sport, dt); if (sched) allGames.push(...sched); }
       const teamsPlaying = new Set(allGames.flatMap(g => [g.homeTeam, g.awayTeam]));
       let players = await listPlayers(sport, '');
-      console.error('teamsPlaying:', [...teamsPlaying]);
       if (teamsPlaying.size > 0) players = players.filter(p => teamsPlaying.has(p.team));
       if (players.length < 20) players = (await listPlayers(sport, '')).slice(0, 100);
       const injuredSet = new Set(['jalen hurts']); // manual exclusions
@@ -557,13 +556,11 @@ const appHandler = async (req, res) => {
           rows.push({ playerId: p.id, playerName: p.name, team: p.team, position: p.position, stat, avg: Number(avg.toFixed(1)), avgSnaps: Number(avgSnaps.toFixed(1)), line, hitRate: hr, opponent: opp, homeAway });
         }
       }
-      console.error('NFL ROWS:', rows.filter(r => r.playerName.includes('Mahomes') || r.playerName.includes('Hurts')).map(r => r.playerName + ' ' + r.avg + ' ' + r.hitRate.pct));
-      console.error('TOTAL ROWS:', rows.length);
-      console.error('MAHOMES ROWS:', rows.filter(r => r.playerName.includes('Mahomes')).map(r => r.stat + ' avg=' + r.avg + ' hr=' + r.hitRate.pct));
-      const byPlayer = {};
-      for (const r of rows) { if (!byPlayer[r.playerId] || r.avg > byPlayer[r.playerId].avg) byPlayer[r.playerId] = r; }
-      const deduped = Object.values(byPlayer);
-      deduped.sort((a,b) => b.avg - a.avg || b.avgSnaps - a.avgSnaps);
+      // keep only the best player per team per stat (starters)
+      const bestByTeamStat = {};
+      for (const r of rows) { const k = r.team + '|' + r.stat; if (!bestByTeamStat[k] || r.avg > bestByTeamStat[k].avg) bestByTeamStat[k] = r; }
+      const deduped = Object.values(bestByTeamStat);
+      deduped.sort((a,b) => b.avg - a.avg);
       const top = deduped.slice(0, 20).map(r => ({
         ...r,
         reason: `${r.playerName} (${r.position}) averages ${r.avg} ${r.stat} in ${r.homeAway==='home'?'home':'away'} vs ${r.opponent||'TBD'}.`,
