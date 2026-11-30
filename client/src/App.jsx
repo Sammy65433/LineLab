@@ -334,7 +334,7 @@ function PlayerPage({ sport: sportProp }) {
                 {logs.slice(0,15).map((g,i) => (
                   <tr key={i}>
                     <td>{fmtDate(g.date)}</td>
-                    <td>{g.opponent}</td>
+                    <td style={{display:'flex',alignItems:'center',gap:4}}><img src={'https://a.espncdn.com/i/teamlogos/' + (sport==='NBA'?'nba':'nfl') + '/500/' + (g.opponent||'').toLowerCase() + '.png'} alt='' style={{width:16,height:16,objectFit:'contain'}} onError={ev=>ev.target.style.display='none'} />{g.opponent}</td>
                     <td>{g.homeAway}</td>
                     <td>{statValueSafe(g, stat)}</td>
                     <td>{g.minutes ?? g.snaps}</td>
