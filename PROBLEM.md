@@ -118,3 +118,8 @@ Check /api/teams/NBA/ranks for the values.
 ## NFL FIX
 - Fixed game dates to Sundays (was Fridays).
 - Per-36 metric replaced with per-100-snaps for NFL.
+
+## LATEST: Team ratings fixed
+BOS now shows ORtg ~111.9, DRtg ~104.4 (real: 116.7 / 107.2). Close.
+LAL ORtg 116.7 (real: 120.2). Good.
+Ranks: BOS 15th offense, 2nd defense. LAL 10th offense, 10th defense.

@@ -1,4 +1,4 @@
-const BASE = '/api';
+const BASE = import.meta.env.VITE_API_BASE ? import.meta.env.VITE_API_BASE.replace(/\/$/, '') + '/api' : '/api';
 async function get(path) {
   const r = await fetch(BASE + path);
   if (!r.ok) throw new Error(await r.text());

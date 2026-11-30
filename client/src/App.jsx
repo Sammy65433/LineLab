@@ -19,26 +19,28 @@ function HitBadge({ pct }) {
 }
 
 export default function App() {
-  const [tab, setTab] = useState('player');
+  const [tab, setTab] = useState('board');
   const [source, setSource] = useState('');
   useEffect(() => { fetch('/api/source').then(r=>r.json()).then(d=>setSource(d.nba || 'unknown')).catch(()=>{}); }, []);
   return (
-    <div className="app">
-      <header>
+    <div className="app" style={{display:'flex',gap:16}}>
+      <aside style={{width:200,flexShrink:0}}>
         <h1>LineLab</h1>
         <span className="muted" style={{fontSize:12}}>Data source: {source || 'unknown'}</span>
         {source && source.includes('bundled') && (
           <div style={{background:'#7f1d1d',color:'#fecaca',padding:'6px 10px',borderRadius:6,fontSize:12,marginTop:6}}>
-            Offline mode: live APIs are blocked or rate-limited. Stats are from the bundled 2026-27 roster (synthetic game logs). Whitelist api domains or wait for rate-limit reset for live data.
+            Offline mode.
           </div>
         )}
-        <nav>
-          <button className={tab==='player'?'active':''} onClick={()=>setTab('player')}>Player</button>
+        <nav style={{display:'flex',flexDirection:'column',gap:6,marginTop:12}}>
           <button className={tab==='board'?'active':''} onClick={()=>setTab('board')}>Daily Board</button>
+          <button className={tab==='player'?'active':''} onClick={()=>setTab('player')}>Player</button>
           <button className={tab==='teams'?'active':''} onClick={()=>setTab('teams')}>Teams</button>
         </nav>
-      </header>
-      {tab==='player' ? <PlayerPage /> : tab==='board' ? <BoardPage /> : <TeamsPage />}
+      </aside>
+      <main style={{flex:1,minWidth:0}}>
+        {tab==='player' ? <PlayerPage /> : tab==='board' ? <BoardPage /> : <TeamsPage />}
+      </main>
     </div>
   );
 }
@@ -437,7 +439,7 @@ function BoardPage() {
           <div className="grid">
             {weeklyPra.recommended.map((rp,i) => (
               <div className="card" key={i}>
-                <div style={{fontWeight:700}}>{rp.playerName} ({rp.team}) — PRA {rp.line}+</div>
+                <div style={{fontWeight:700}}>{rp.playerName} ({rp.team}) — PRA {rp.line}+{rp.opponent ? ` vs ${rp.opponent}` : ''}</div>
                 <div className="muted">Avg PRA {rp.avgPra} in {rp.avgMinutes} MPG | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
                 <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
                 <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>

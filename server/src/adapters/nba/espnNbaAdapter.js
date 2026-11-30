@@ -118,7 +118,8 @@ function parseSummary(summary, logs, teamGameStats) {
       if (iPts < 0 || iReb < 0 || iAst < 0) {
         throw new Error('ESPN boxscore format changed. keys=' + keys.join(','));
       }
-      if (iFg < 0 || iFt < 0 || iOr < 0 || iTo < 0) t.ok = false;
+      if (!state._keysLogged) { console.error('ESPN keys:', keys.join(',')); console.error('ESPN labels:', labels.join(',')); console.error('ESPN sample stats:', (cat.athletes?.[0]?.stats||[]).join(' | ')); state._keysLogged = true; }
+      const mainCat = (iFg >= 0 && iFt >= 0 && iOr >= 0 && iTo >= 0);
       for (const ath of cat.athletes || []) {
         const aid = ath.athlete?.id;
         if (!aid) continue;
@@ -129,7 +130,7 @@ function parseSummary(summary, logs, teamGameStats) {
         const ast = parseInt(st[iAst], 10) || 0;
         const pid = `nba-espn-${aid}`;
         const t = teamTotals[tb.team?.abbreviation];
-        if (t && t.ok) {
+        if (t && mainCat) {
           t.fga += attempted(st[iFg]);
           t.fta += attempted(st[iFt]);
           t.oreb += num(st[iOr]);
@@ -145,6 +146,7 @@ function parseSummary(summary, logs, teamGameStats) {
       }
     }
   }
+  console.error('teamTotals:', JSON.stringify(teamTotals));
   const hs = parseInt(home.score, 10) || 0;
   const as = parseInt(away.score, 10) || 0;
   for (const tAbbr of [home.team?.abbreviation, away.team?.abbreviation]) {
@@ -154,7 +156,7 @@ function parseSummary(summary, logs, teamGameStats) {
     const oppAbbr = isHome ? away.team?.abbreviation : home.team?.abbreviation;
     const pf = isHome ? hs : as;
     const pa = isHome ? as : hs;
-    const poss = t.ok && t.fga > 0 ? t.fga + 0.44 * t.fta - t.oreb + t.tov : null;
+    const poss = t.fga > 0 ? t.fga + 0.44 * t.fta - t.oreb + t.tov : null;
     teamGameStats.push({ team: tAbbr, opp: oppAbbr, pts: pf, oppPts: pa, poss, home: isHome });
   }
   return true;
@@ -227,13 +229,15 @@ export const espnNbaAdapter = {
   async getRoster(team) { return (await loadPlayers()).filter(p => p.team === team); },
   async getTeamRatings() {
     await loadLogs();
+    console.error('teamGameStats length:', state.teamGameStats.length, 'sample:', JSON.stringify(state.teamGameStats[0]));
     const by = {};
-    for (const g of state.teamGames) {
+    for (const g of state.teamGameStats) {
       const t = (by[g.team] ??= { team: g.team, games: 0, pf: 0, pa: 0, poss: 0, possGames: 0 });
-      t.games++; t.pf += g.pf; t.pa += g.pa;
+      t.games++; t.pf += g.pts; t.pa += g.oppPts;
       if (g.poss != null) { t.poss += g.poss; t.possGames++; }
     }
     const rows = Object.values(by).map(t => {
+      console.error('ROW', t.team, 'pf=', t.pf, 'games=', t.games, 'poss=', t.poss, 'possGames=', t.possGames);
       const per100 = t.possGames === t.games && t.poss > 0;
       return {
         team: t.team, games: t.games,

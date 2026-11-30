@@ -30,7 +30,7 @@ function parseBody(req) {
   });
 }
 
-const server = http.createServer(async (req, res) => {
+const appHandler = async (req, res) => {
   if (req.method === 'OPTIONS') { send(res, 204, {}); return; }
   const url = new URL(req.url, `http://localhost:${config.port}`);
   const path = url.pathname;
@@ -366,6 +366,7 @@ const server = http.createServer(async (req, res) => {
       const sport = mRanks[1];
       if (sport === 'NBA') {
         const r = await espnNbaAdapter.getTeamRatings();
+        console.error('ROUTE ranks r:', JSON.stringify(r.teams[0]));
         const teams = r.teams.map(t => ({
           team: t.team, offensiveRank: t.offRank, defensiveRank: t.defRank,
           offAvg: t.ortg ?? t.ppg, defAvgAllowed: t.drtg ?? t.oppPpg,
@@ -482,12 +483,23 @@ const server = http.createServer(async (req, res) => {
     console.error('ROUTE ERROR:', e);
     send(res, 500, { error: String(e && e.message || e) });
   }
-});
+};
 
-server.listen(config.port, () => {
-  console.log(`LineLab server listening on http://localhost:${config.port}`);
-  espnNbaAdapter.warm().then(st => console.log('ESPN ready', st)).catch(e => console.error('ESPN WARM FAILED:', e.message));
-});
+// Export handler for Vercel serverless / local server
+export default async function handler(req, res) {
+  // Reuse the existing request handler logic by calling the internal server callback
+  // For local dev, we still call listen below
+  return appHandler(req, res);
+}
+
+// Local dev server
+if (process.env.VERCEL !== '1') {
+  const server = http.createServer(appHandler);
+  server.listen(config.port, () => {
+    console.log(`LineLab server listening on http://localhost:${config.port}`);
+    espnNbaAdapter.warm().then(st => console.log('ESPN ready', st)).catch(e => console.error('ESPN WARM FAILED:', e.message));
+  });
+}
 
 // scheduler: refresh cache periodically
 setInterval(async () => {
