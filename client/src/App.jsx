@@ -953,15 +953,16 @@ function KalshiPage() {
 function CheatsheetPage({ sport }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [minGames, setMinGames] = useState(3);
+  const [minGames, setMinGames] = useState(1);
   const [minHitRate, setMinHitRate] = useState(0.6);
+  const [teamFilter, setTeamFilter] = useState('');
   const load = async () => {
     setLoading(true);
     try {
       const sp = sport === 'ALL' ? 'NBA' : sport;
       const d = await (await fetch('/api/board?sport=' + sp + '&window=10&sort=hitRate')).json();
-      const filtered = (d.entries||[]).filter(e => e.hitRate && e.hitRate.games >= minGames && e.hitRate.pct >= minHitRate && e.book !== 'MockBook');
-      // group by hit count
+      let filtered = (d.entries||[]).filter(e => e.hitRate && e.hitRate.games >= minGames && e.hitRate.pct >= minHitRate && e.book !== 'MockBook' && e.source !== 'mock (demo)');
+      if (teamFilter) filtered = filtered.filter(e => e.team === teamFilter);
       const groups = {};
       for (const e of filtered) {
         const key = e.hitRate.hits + '/' + e.hitRate.games;
@@ -972,7 +973,7 @@ function CheatsheetPage({ sport }) {
     } catch (e) { setData({ error: String(e) }); }
     finally { setLoading(false); }
   };
-  useEffect(() => { load(); }, [sport, minGames, minHitRate]);
+  useEffect(() => { load(); }, [sport, minGames, minHitRate, teamFilter]);
   return (
     <div className="panel">
       <h3>📋 Cheatsheet — Props by hit rate</h3>
@@ -986,6 +987,11 @@ function CheatsheetPage({ sport }) {
           <option value={0.6}>60%+</option>
           <option value={0.4}>40%+</option>
           <option value={0}>All</option>
+        </select>
+        <label>Team</label>
+        <select value={teamFilter} onChange={e=>setTeamFilter(e.target.value)}>
+          <option value="">All teams</option>
+          {data && data.entries && [...new Set(data.entries.map(e=>e.team))].sort().map(t => <option key={t} value={t}>{t}</option>)}
         </select>
         <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
       </div>
@@ -1030,6 +1036,8 @@ function EVPage() {
   const [nba, setNba] = useState(null);
   const [nfl, setNfl] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [teamFilter, setTeamFilter] = useState('');
+  const [playerFilter, setPlayerFilter] = useState('');
   const load = async () => {
     setLoading(true);
     try {
@@ -1042,9 +1050,18 @@ function EVPage() {
     finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
+  const filterEntries = (d) => {
+    if (!d || !d.entries) return [];
+    let e = d.entries.filter(x => x.ev > 0);
+    if (teamFilter) e = e.filter(x => x.team === teamFilter);
+    if (playerFilter) e = e.filter(x => x.playerName === playerFilter);
+    return e.sort((a,b) => b.ev - a.ev);
+  };
+  const allTeams = [...new Set([...(nba?.entries||[]),...(nfl?.entries||[])].map(e=>e.team))].sort();
+  const allPlayers = [...new Set([...(nba?.entries||[]),...(nfl?.entries||[])].map(e=>e.playerName))].sort();
   const renderSport = (d, label) => {
     if (!d || !d.entries) return null;
-    const evs = d.entries.filter(e => e.ev > 0).sort((a,b) => b.ev - a.ev);
+    const evs = filterEntries(d);
     return (
       <div className="panel">
         <h3>💰 {label} — Positive EV Bets</h3>
@@ -1080,7 +1097,19 @@ function EVPage() {
         <div>If you bet $100 on this prop over and over, EV tells you how much you'd make on average. Positive EV = good deal long-term. Edge = our win chance minus the sportsbook's win chance.</div>
         <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed.</div>
       </div>
-      <button onClick={load} style={{marginBottom:8}}>{loading?'Loading...':'Refresh'}</button>
+      <div className="row" style={{marginBottom:8}}>
+        <label>Team</label>
+        <select value={teamFilter} onChange={e=>setTeamFilter(e.target.value)}>
+          <option value="">All teams</option>
+          {allTeams.map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
+        <label>Player</label>
+        <select value={playerFilter} onChange={e=>setPlayerFilter(e.target.value)} style={{maxWidth:160}}>
+          <option value="">All players</option>
+          {allPlayers.map(p => <option key={p} value={p}>{p}</option>)}
+        </select>
+        <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
+      </div>
       {renderSport(nba, 'NBA')}
       {renderSport(nfl, 'NFL')}
     </div>
