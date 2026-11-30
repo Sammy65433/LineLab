@@ -1228,7 +1228,7 @@ function GamesPage() {
       {(!games || games.length === 0) && <div className="muted">No games.</div>}
       {games && games.length > 0 && (
         <table>
-          <thead><tr><th>Away</th><th></th><th>Home</th><th>Status</th></tr></thead>
+          <thead><tr><th>Away</th><th></th><th>Home</th><th>Status</th><th></th></tr></thead>
           <tbody>
             {games.map((g,i) => (
               <tr key={i}>
@@ -1242,6 +1242,7 @@ function GamesPage() {
                   {g.homeTeam}
                 </td>
                 <td className="muted">{g.status || 'Scheduled'}</td>
+                <td><button onClick={() => setView('board')} style={{fontSize:10,padding:'2px 6px'}}>View props</button></td>
               </tr>
             ))}
           </tbody>
