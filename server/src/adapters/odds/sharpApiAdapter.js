@@ -12,7 +12,7 @@ const MARKET_MAP = {
 };
 
 function mapMarket(mt) {
-  // handle 1st_3_minutes_player_points etc.
+  if (mt.includes('touchdown_scorer') || mt.includes('anytime_touchdown')) return 'anytimeTD';
   for (const k of Object.keys(MARKET_MAP)) {
     if (mt.includes(k)) return MARKET_MAP[k];
   }
@@ -24,9 +24,10 @@ export const sharpApiAdapter = {
   async getProps(sport, date) {
     const key = process.env.SHARP_API_KEY || process.env.SHARPAPI_KEY || config.sharpApiKey;
     if (!key) return null;
-    const league = sport === 'NBA' ? 'NBA' : 'NFL';
+    const sportParam = sport === 'NBA' ? 'basketball' : 'football';
+    const league = sport === 'NBA' ? 'nba' : 'nfl';
     try {
-      const url = `https://api.sharpapi.io/api/v1/odds?league=${league}&limit=200`;
+      const url = `https://api.sharpapi.io/api/v1/odds?sport=${sportParam}&league=${league}&limit=200`;
       const res = await fetch(url, { headers: { 'X-API-Key': key } });
       if (!res.ok) return null;
       const data = await res.json();
@@ -46,7 +47,7 @@ export const sharpApiAdapter = {
           playerName: name,
           team: null,
           market: statKey,
-          line: r.line,
+          line: r.line != null ? r.line : 0.5,
           overOdds: r.odds_american,
           underOdds: null,
           book: r.sportsbook,
