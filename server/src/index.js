@@ -593,8 +593,12 @@ const appHandler = async (req, res) => {
       const stat = q.stat || (sport==='NBA'?'points':'passYards');
       const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
       const players = await listPlayers(sport, '');
+      // injury filter
+      let injuries = null;
+      try { const a = sport==='NBA'?nbaAdapter():nflAdapter(); if (typeof a.getInjuries === 'function') injuries = await a.getInjuries(); } catch {}
       const rows = [];
       for (const p of players.slice(0, 60)) {
+        if (injuries) { const inf = injuries.byId?.[p.id] || injuries.byName?.[p.name?.toLowerCase()]; if (inf && /out|ir|doubtful/i.test(inf.status)) continue; }
         const logs = await getGameLogs(sport, p.id);
         const elig = eligibleGames(logs, minMinutes);
         if (elig.length < 6) continue;
