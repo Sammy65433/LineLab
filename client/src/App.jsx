@@ -22,6 +22,7 @@ function HitBadge({ pct }) {
 export default function App() {
   const [showWelcome, setShowWelcome] = useState(true);
   const [showTour, setShowTour] = useState(false);
+  const [boardTeamFilter, setBoardTeamFilter] = useState('');
   const [sport, setSport] = useState('NBA');
   const [view, setView] = useState('board');
   useEffect(() => { setView('board'); }, [sport]);
@@ -91,7 +92,7 @@ export default function App() {
         </nav>
       </aside>
       <main style={{flex:1,minWidth:0}}>
-        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage sport={sport} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : view==='ev' ? <EVPage /> : view==='learn' ? <LearnPage /> : view==='games' ? <GamesPage /> : <TeamsPage sport={sport} />}
+        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage sport={sport} initialTeam={boardTeamFilter} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : view==='ev' ? <EVPage /> : view==='learn' ? <LearnPage /> : view==='games' ? <GamesPage setSport={setSport} setBoardTeamFilter={setBoardTeamFilter} /> : <TeamsPage sport={sport} />}
       </main>
     </div>
   );
@@ -103,7 +104,8 @@ function PlayerPage({ sport: sportProp }) {
   const [query, setQuery] = useState('');
   const [players, setPlayers] = useState([]);
   const [playerId, setPlayerId] = useState('');
-  const [teamFilter, setTeamFilter] = useState('');
+  const [teamFilter, setTeamFilter] = useState(initialTeam || '');
+  useEffect(() => { if (initialTeam) setTeamFilter(initialTeam); }, [initialTeam]);
   const [playerFilter, setPlayerFilter] = useState('');
   const [limit, setLimit] = useState(20);
   const [stat, setStat] = useState('points');
@@ -445,6 +447,7 @@ function PlayerPage({ sport: sportProp }) {
                   <div className="card">
                     <div className="muted">Std dev (how much the stats bounce around)</div>
                     <div style={{fontSize:24,fontWeight:700}}>{pred.prediction.sd}</div>
+                    <div style={{marginTop:4,height:6,background:'#e5e7eb',borderRadius:3,overflow:'hidden'}}><div style={{height:'100%',width:Math.min(100,pred.prediction.sd*3)+'%',background: pred.prediction.sd<5?'linear-gradient(90deg,#22c55e,#16a34a)':pred.prediction.sd<10?'linear-gradient(90deg,#eab308,#ca8a04)':'linear-gradient(90deg,#ef4444,#dc2626)',borderRadius:3,transition:'width 0.3s'}} /></div>
                     <div className="muted" style={{fontSize:10,marginTop:2}}>Think of it like a ruler. If a player scores 20, 22, 19, 21 — low std dev (steady). If they score 5, 40, 10, 35 — high std dev (all over the place). Lower is better for betting because you can trust the prediction more.</div>
                   </div>
                 </div>
@@ -508,7 +511,7 @@ function statValueSafe(g, stat) {
   return 0;
 }
 
-function BoardPage({ sport: sportProp }) {
+function BoardPage({ sport: sportProp, initialTeam }) {
   const [sport, setSport] = useState(sportProp || 'NBA');
   useEffect(() => { setSport(sportProp || 'NBA'); }, [sportProp]);
   const [stat, setStat] = useState('');
@@ -1195,7 +1198,7 @@ function LearnPage() {
 }
 
 
-function GamesPage() {
+function GamesPage({ setSport, setBoardTeamFilter }) {
   const [selectedDate, setSelectedDate] = useState(new Date().toLocaleDateString('en-CA'));
   const [games, setGames] = useState({ nba: [], nfl: [] });
   const [loading, setLoading] = useState(false);
@@ -1243,7 +1246,7 @@ function GamesPage() {
                   {g.homeTeam}
                 </td>
                 <td className="muted">{g.status || 'Scheduled'}</td>
-                <td><button onClick={() => setView('board')} style={{fontSize:10,padding:'2px 6px'}}>View props</button></td>
+                <td><button onClick={() => { setBoardTeamFilter(g.homeTeam); setSport(label==='NBA'?'NBA':'NFL'); setView('board'); }} style={{fontSize:10,padding:'2px 6px'}}>View props</button></td>
               </tr>
             ))}
           </tbody>
