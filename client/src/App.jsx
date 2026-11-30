@@ -664,7 +664,7 @@ function BoardPage({ sport: sportProp }) {
                           {bySport[sp][team].map((e,i) => (
                             <tr key={sp+'-'+team+'-'+i}>
                               <td>{e.sport}</td>
-                              <td>{e.playerName}</td>
+                              <td style={{display:'flex',alignItems:'center',gap:6}}>{e.headshot && <img src={e.headshot} alt='' style={{width:24,height:24,borderRadius:'50%',objectFit:'cover'}} onError={ev=>ev.target.style.display='none'} />}{e.playerName}</td>
                               <td>{STAT_LABEL[e.stat]}</td>
                               <td>{e.line}+</td>
                               <td>{e.overOdds}</td>
@@ -962,7 +962,7 @@ function CheatsheetPage({ sport }) {
           <tbody>
             {data.perfect.map((e,i) => (
               <tr key={i}>
-                <td style={{fontWeight:700}}>{e.playerName}</td>
+                <td style={{fontWeight:700,display:'flex',alignItems:'center',gap:6}}>{e.headshot && <img src={e.headshot} alt='' style={{width:24,height:24,borderRadius:'50%',objectFit:'cover'}} onError={ev=>ev.target.style.display='none'} />}{e.playerName}</td>
                 <td>{e.team}</td>
                 <td>{STAT_LABEL[e.stat]}</td>
                 <td>{e.line}+</td>

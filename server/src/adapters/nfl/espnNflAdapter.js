@@ -61,7 +61,7 @@ async function loadPlayers() {
     for (const a of list) {
       const pos = a.position?.abbreviation;
       if (!['QB','RB','FB','WR','TE'].includes(pos)) continue;
-      all.push({ id: `nfl-espn-${a.id}`, name: a.fullName || a.displayName, team: t.id, position: pos });
+      all.push({ id: `nfl-espn-${a.id}`, name: a.fullName || a.displayName, team: t.id, position: pos, headshot: `https://a.espncdn.com/i/headshots/nfl/players/full/${a.id}.png` });
     }
   }
   cache.players = all.length ? all : null;

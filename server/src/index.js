@@ -294,7 +294,7 @@ const appHandler = async (req, res) => {
           }
           entries.push({
             sport: sp, date, gameId: prop.gameId, playerId: prop.playerId, playerName: prop.playerName,
-            team: prop.team, market: prop.market, stat: statKey, line: prop.line, overOdds: prop.overOdds, book: prop.book || prop.source || 'MockBook',
+            team: prop.team, market: prop.market, stat: statKey, line: prop.line, overOdds: prop.overOdds, book: prop.book || prop.source || 'sportsbook', headshot: (playerObj && playerObj.headshot) || null,
             generated: prop.generated || false,
             hitRate: hr, window: `L${window}`,
             prediction: pred, edge, impliedProb: imp, ev, evRoi,
