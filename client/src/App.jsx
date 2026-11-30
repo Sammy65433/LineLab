@@ -489,7 +489,7 @@ function BoardPage() {
             <option value="edge">Edge</option>
           </select>
           <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
-          {sport !== 'NFL' && <button onClick={() => api.recommendedPra('NBA', 'day', 15).then(setDailyPra).catch(()=>{})}>Recommended PRA</button>}
+
         </div>
       </div>
       {sport !== 'NFL' && dailyPra && dailyPra.sport !== 'NFL' && dailyPra.recommended && dailyPra.recommended.length > 0 && (
@@ -555,21 +555,7 @@ function BoardPage() {
           </div>
         </div>
       )}
-      {data && data.bestPicks && data.bestPicks.length > 0 && (
-        <div className="panel">
-          <h3>Best picks for upcoming games (PRA preferred)</h3>
-          <div className="grid">
-            {data.bestPicks.map((bp,i) => (
-              <div className="card" key={i}>
-                <div style={{fontWeight:700}}>{bp.playerName} — {STAT_LABEL[bp.stat]} {bp.line}+</div>
-                <div className="muted">Edge: {bp.edge !== null ? (bp.edge*100).toFixed(1)+'%' : 'n/a'} | Hit rate {(bp.hitRate.pct*100).toFixed(0)}%</div>
-                <div style={{marginTop:6,fontSize:13}}>{bp.reason}</div>
-                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+
       {data && (
         <div className="panel">
           <div className="muted">{data.count} props</div>
