@@ -437,9 +437,9 @@ function PlayerPage({ sport: sportProp }) {
                     <div style={{fontSize:24,fontWeight:700}}>{(pred.prediction.probability*100).toFixed(1)}%</div>
                   </div>
                   <div className="card">
-                    <div className="muted">Std dev (how spread out the stats are)</div>
+                    <div className="muted">Std dev (how much the stats bounce around)</div>
                     <div style={{fontSize:24,fontWeight:700}}>{pred.prediction.sd}</div>
-                    <div className="muted" style={{fontSize:10,marginTop:2}}>Higher = more inconsistent. Lower = more predictable.</div>
+                    <div className="muted" style={{fontSize:10,marginTop:2}}>Think of it like a ruler. If a player scores 20, 22, 19, 21 — low std dev (steady). If they score 5, 40, 10, 35 — high std dev (all over the place). Lower is better for betting because you can trust the prediction more.</div>
                   </div>
                 </div>
                 {pred.value && (
