@@ -437,8 +437,9 @@ function PlayerPage({ sport: sportProp }) {
                     <div style={{fontSize:24,fontWeight:700}}>{(pred.prediction.probability*100).toFixed(1)}%</div>
                   </div>
                   <div className="card">
-                    <div className="muted">Std dev</div>
+                    <div className="muted">Std dev (how spread out the stats are)</div>
                     <div style={{fontSize:24,fontWeight:700}}>{pred.prediction.sd}</div>
+                    <div className="muted" style={{fontSize:10,marginTop:2}}>Higher = more inconsistent. Lower = more predictable.</div>
                   </div>
                 </div>
                 {pred.value && (
@@ -466,7 +467,7 @@ function PlayerPage({ sport: sportProp }) {
                       <div className="card"><div className="muted">Consistency (CV)</div><div style={{fontSize:18,fontWeight:700}}>{pred.prediction.advanced.consistencyCV ?? 'n/a'}</div></div>
                     </div>
                     <div className="muted" style={{marginTop:6,fontSize:12}}>
-                      Per-36 scales production to 36 minutes. Trend shows recent form vs baseline. CV (coefficient of variation) measures volatility — lower is more consistent.
+                      Per-36 = if the player played 36 minutes, how many stats would they get (fair comparison). Trend = are they doing better lately than their usual? CV = consistency — lower number = more steady, higher = more up-and-down. Snaps/game = how much playing time they get.
                     </div>
                   </div>
                 )}
