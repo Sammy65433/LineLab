@@ -442,7 +442,7 @@ const appHandler = async (req, res) => {
       const period = q.period || 'week';
       const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
       const players = await listPlayers(sport, '');
-      const rows = [];
+      let rows = [];
       for (const p of players) {
         const logs = await getGameLogs(sport, p.id);
         const elig = eligibleGames(logs, minMinutes);

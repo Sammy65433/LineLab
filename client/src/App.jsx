@@ -72,7 +72,7 @@ function PlayerPage() {
 
   const stats = sport === 'NBA' ? NBA_STATS : NFL_STATS;
 
-  useEffect(() => { setStat(stats[0]); setMinMinutes(sport==='NBA'?15:10); setLines(DEFAULT_LINES[stats[0]] || [15,20,25,30]); setDailyPra(null); }, [sport]);
+  useEffect(() => { setStat(stats[0]); setMinMinutes(sport==='NBA'?15:10); setLines(DEFAULT_LINES[stats[0]] || [15,20,25,30]); }, [sport]);
   useEffect(() => {
     api.players(sport, query).then(d => setPlayers(d.players)).catch(()=>{});
   }, [sport, query]);
