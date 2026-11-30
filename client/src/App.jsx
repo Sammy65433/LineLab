@@ -92,7 +92,7 @@ export default function App() {
         </nav>
       </aside>
       <main style={{flex:1,minWidth:0}}>
-        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage sport={sport} initialTeam={boardTeamFilter} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : view==='ev' ? <EVPage /> : view==='learn' ? <LearnPage /> : view==='games' ? <GamesPage setSport={setSport} setBoardTeamFilter={setBoardTeamFilter} /> : <TeamsPage sport={sport} />}
+        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage sport={sport} initialTeam={boardTeamFilter} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : view==='ev' ? <EVPage /> : view==='learn' ? <LearnPage /> : view==='games' ? <GamesPage setSport={setSport} setBoardTeamFilter={setBoardTeamFilter} setView={setView} /> : <TeamsPage sport={sport} />}
       </main>
     </div>
   );
@@ -1198,7 +1198,7 @@ function LearnPage() {
 }
 
 
-function GamesPage({ setSport, setBoardTeamFilter }) {
+function GamesPage({ setSport, setBoardTeamFilter, setView }) {
   const [selectedDate, setSelectedDate] = useState(new Date().toLocaleDateString('en-CA'));
   const [games, setGames] = useState({ nba: [], nfl: [] });
   const [loading, setLoading] = useState(false);
