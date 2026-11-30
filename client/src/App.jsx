@@ -43,8 +43,8 @@ export default function App() {
   }
   if (showTour) {
     return (
-      <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.8)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:9999}}>
-        <div style={{background:'var(--panel)',borderRadius:16,padding:32,maxWidth:500,color:'var(--text)'}}>
+      <div onClick={()=>setShowTour(false)} style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.8)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:9999,overflow:'auto'}}>
+        <div onClick={e=>e.stopPropagation()} style={{background:'var(--panel)',borderRadius:16,padding:32,maxWidth:500,maxHeight:'80vh',overflow:'auto',color:'var(--text)',margin:20}}>
           <h2>Quick Tour</h2>
           <ol style={{lineHeight:2}}>
             <li><strong>Sidebar:</strong> Switch between NBA/NFL and views (Daily Board, Player, Teams, Notes, Kalshi, Cheatsheet, EV, Learn).</li>
