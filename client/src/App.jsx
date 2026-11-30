@@ -382,6 +382,16 @@ function PlayerPage({ sport: sportProp }) {
                     <div>Games: {splits.h2h.games} {splits.h2h.warn ? <span className="warn">⚠ fewer than 3 games — small sample</span> : ''}</div>
                     <div>Average: {splits.h2h.avg !== null ? splits.h2h.avg.toFixed(1) : 'n/a'}</div>
                     {splits.h2h.hitRate !== null && <div>Hit rate: <HitBadge pct={splits.h2h.hitRate} /> ({splits.h2h.hits}/{splits.h2h.games})</div>}
+                    {splits.h2h.gameLog && splits.h2h.gameLog.length > 0 && (
+                      <table style={{marginTop:8}}>
+                        <thead><tr><th>Date</th><th>{STAT_LABEL[stat]}</th><th>Min</th><th>HA</th></tr></thead>
+                        <tbody>
+                          {splits.h2h.gameLog.map((g,i) => (
+                            <tr key={i}><td>{fmtDate(g.date)}</td><td>{g.value}</td><td>{g.minutes}</td><td>{g.homeAway}</td></tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
                   </div>
                 )}
               </div>
