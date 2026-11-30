@@ -79,11 +79,12 @@ export default function App() {
           <button className={view==='notes'?'active':''} onClick={()=>setView('notes')}>📝 Notes</button>
           <button className={view==='kalshi'?'active':''} onClick={()=>setView('kalshi')}>📈 Kalshi</button>
           <button className={view==='cheatsheet'?'active':''} onClick={()=>setView('cheatsheet')}>📋 Cheatsheet</button>
+          <button className={view==='ev'?'active':''} onClick={()=>setView('ev')}>💰 EV</button>
           <button onClick={()=>setShowTour(true)}>🗺️ Tour</button>
         </nav>
       </aside>
       <main style={{flex:1,minWidth:0}}>
-        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage sport={sport} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : <TeamsPage sport={sport} />}
+        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage sport={sport} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : view==='ev' ? <EVPage /> : <TeamsPage sport={sport} />}
       </main>
     </div>
   );
@@ -990,6 +991,68 @@ function CheatsheetPage({ sport }) {
       )}
       {data && data.error && <div className="warn">{data.error}</div>}
       <div className="warn" style={{marginTop:8}}>Estimated, not guaranteed — 100% hit rate is historical, not a guarantee.</div>
+    </div>
+  );
+}
+
+
+function EVPage() {
+  const [nba, setNba] = useState(null);
+  const [nfl, setNfl] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const load = async () => {
+    setLoading(true);
+    try {
+      const [d1, d2] = await Promise.all([
+        fetch('/api/board?sport=NBA&window=10&sort=edge').then(r=>r.json()),
+        fetch('/api/board?sport=NFL&window=10&sort=edge').then(r=>r.json()),
+      ]);
+      setNba(d1); setNfl(d2);
+    } catch (e) { setNba({error:String(e)}); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { load(); }, []);
+  const renderSport = (d, label) => {
+    if (!d || !d.entries) return null;
+    const evs = d.entries.filter(e => e.ev > 0).sort((a,b) => b.ev - a.ev);
+    return (
+      <div className="panel">
+        <h3>💰 {label} — Positive EV Bets</h3>
+        {evs.length === 0 && <div className="muted">No +EV bets found.</div>}
+        {evs.length > 0 && (
+          <table>
+            <thead><tr><th>Player</th><th>Team</th><th>Stat</th><th>Line</th><th>Odds</th><th>Hit rate</th><th>Prob</th><th>Edge</th><th>EV ($100)</th><th>Book</th></tr></thead>
+            <tbody>
+              {evs.map((e,i) => (
+                <tr key={i}>
+                  <td style={{fontWeight:700,display:'flex',alignItems:'center',gap:6}}>{e.headshot && <img src={e.headshot} alt='' style={{width:24,height:24,borderRadius:'50%',objectFit:'cover'}} onError={ev=>ev.target.style.display='none'} />}{e.playerName}</td>
+                  <td>{e.team}</td>
+                  <td>{STAT_LABEL[e.stat]}</td>
+                  <td>{e.line}+</td>
+                  <td>{e.overOdds}</td>
+                  <td><HitBadge pct={e.hitRate.pct} /> ({e.hitRate.hits}/{e.hitRate.games})</td>
+                  <td>{(e.prediction.probability*100).toFixed(1)}%</td>
+                  <td className={e.edge>0?'value-pos':'value-neg'}>{(e.edge*100).toFixed(1)}%</td>
+                  <td className="value-pos">${e.ev.toFixed(2)}</td>
+                  <td style={{fontSize:11}}>{e.book}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    );
+  };
+  return (
+    <div>
+      <div className="panel" style={{fontSize:12}}>
+        <h3>💡 EV = Expected Value</h3>
+        <div>If you bet $100 on this prop over and over, EV tells you how much you'd make on average. Positive EV = good deal long-term. Edge = our win chance minus the sportsbook's win chance.</div>
+        <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed.</div>
+      </div>
+      <button onClick={load} style={{marginBottom:8}}>{loading?'Loading...':'Refresh'}</button>
+      {renderSport(nba, 'NBA')}
+      {renderSport(nfl, 'NFL')}
     </div>
   );
 }

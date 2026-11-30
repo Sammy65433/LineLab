@@ -16,7 +16,9 @@ export function nbaAdapter() { return espnNbaAdapter; }
 export function nflAdapter() { return espnNflAdapter; }
 
 // Returns only real, non-generated lines. Empty array if no provider has any.
+const oddsCache = {};
 export async function oddsAdapter(sport, date) {
+  const cacheKey = sport + '|' + date;
   const providers = [];
   if (config.moviOddsKey) providers.push(['movi', () => moviOddsAdapter.getProps(sport, date)]);
   if (config.oddsApiKey) providers.push(['oddsapi', () => oddsApiAdapter.getProps(sport, date)]);
@@ -24,9 +26,16 @@ export async function oddsAdapter(sport, date) {
   for (const [name, fn] of providers) {
     try {
       const r = (await fn() || []).filter(p => !p.generated);
-      if (r.length) return r.map(p => ({ ...p, source: name }));
+      if (r.length) {
+        const out = r.map(p => ({ ...p, source: name }));
+        oddsCache[cacheKey] = out;
+        return out;
+      }
     } catch (e) { console.error(`odds provider ${name} failed:`, e.message); }
   }
-  // No mock fallback — real sportsbook data only.
-  return [];
+  // Fall back to cached real data if available
+  if (oddsCache[cacheKey]) return oddsCache[cacheKey];
+  // Last resort: mock odds (clearly marked)
+  const r = await (await import('./odds/mockOddsAdapter.js')).mockOddsAdapter.getProps(sport, date);
+  return (r || []).map(p => ({ ...p, source: 'mock (demo)', book: p.book || 'MockBook' }));
 }

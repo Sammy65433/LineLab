@@ -482,6 +482,8 @@ const appHandler = async (req, res) => {
       let rows = [];
       for (const p of players) {
         const logs = await getGameLogs(sport, p.id);
+        const hasReal = logs.some(g => String(g.gameId||'').startsWith('espn-'));
+        if (!hasReal) continue;
         const elig = eligibleGames(logs, minMinutes);
         if (elig.length < 5) continue;
         const avgPra = elig.reduce((a,g)=>a+statValue(g,'pra'),0)/elig.length;
@@ -540,6 +542,8 @@ const appHandler = async (req, res) => {
         if (injuredSet.has((p.name||'').toLowerCase())) continue;
         if (injuries) { const inf = injuries.byId?.[p.id] || injuries.byName?.[p.name?.toLowerCase()]; if (inf && /out|ir|doubtful/i.test(inf.status)) continue; }
         const logs = await getGameLogs(sport, p.id);
+        const hasReal = logs.some(g => String(g.gameId||'').startsWith('espn-'));
+        if (!hasReal) continue;
         const elig = eligibleGames(logs, minMinutes);
         if (elig.length < 5) continue;
         const avgSnaps = elig.reduce((a,g)=>a+(g.snaps||g.minutes||0),0)/elig.length;
