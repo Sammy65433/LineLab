@@ -618,6 +618,21 @@ function BoardPage({ sport: sportProp }) {
           </div>
         </div>
       )}
+      {data && data.entries && data.entries.filter(e=>e.ev>0).length > 0 && (
+        <div className="panel">
+          <h3>💰 +EV Bets (positive expected value)</h3>
+          <div className="grid">
+            {data.entries.filter(e=>e.ev>0).slice(0,6).map((e,i) => (
+              <div className="card" key={i}>
+                <div style={{fontWeight:700}}>{e.playerName} — {STAT_LABEL[e.stat]} {e.line}+</div>
+                <div className="muted">Odds {e.overOdds} | EV ${e.ev.toFixed(2)} per $100 | Edge {(e.edge*100).toFixed(1)}%</div>
+                <div className="muted">Model prob {(e.prediction.probability*100).toFixed(1)}% vs implied {(e.impliedProb*100).toFixed(1)}%</div>
+                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {data && (
         <div className="panel">
           <div className="muted">{data.count} props</div>
