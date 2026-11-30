@@ -445,13 +445,20 @@ const appHandler = async (req, res) => {
       const sport = mNext[1];
       const team = decodeURIComponent(mNext[2]);
       const todayET = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-      const date = q.date || todayET();
-      const games = await getSchedule(sport, date);
-      const game = games.find(g => g.homeTeam === team || g.awayTeam === team);
-      if (!game) { send(res, 200, { sport, team, date, game: null }); return; }
+      const startDate = q.date || todayET();
+      let game = null, gameDate = startDate;
+      for (let i = 0; i < 8; i++) {
+        const d = new Date(startDate + 'T12:00:00Z');
+        d.setUTCDate(d.getUTCDate() + i);
+        const dt = d.toISOString().slice(0,10);
+        const games = await getSchedule(sport, dt);
+        const g = (games||[]).find(x => x.homeTeam === team || x.awayTeam === team);
+        if (g) { game = g; gameDate = dt; break; }
+      }
+      if (!game) { send(res, 200, { sport, team, date: startDate, game: null }); return; }
       const opponent = game.homeTeam === team ? game.awayTeam : game.homeTeam;
       const homeAway = game.homeTeam === team ? 'home' : 'away';
-      send(res, 200, { sport, team, date, game, opponent, homeAway });
+      send(res, 200, { sport, team, date: gameDate, game, opponent, homeAway });
       return;
     }
 
