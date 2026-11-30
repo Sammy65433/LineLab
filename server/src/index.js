@@ -456,8 +456,19 @@ const appHandler = async (req, res) => {
         rows.push({ playerId: p.id, playerName: p.name, team: p.team, period, avgPra: Number(avgPra.toFixed(1)), avgMinutes: Number(avgMin.toFixed(1)), line, hitRate: hr });
       }
       rows.sort((a,b) => b.avgPra - a.avgPra);
+      // injury filter
+      let injuries = null;
+      try { const a = sport === 'NBA' ? nbaAdapter() : nflAdapter(); if (typeof a.getInjuries === 'function') injuries = await a.getInjuries(); } catch {}
+      if (injuries && injuries.count > 0) {
+        rows = rows.filter(r => {
+          const inf = injuries.byId?.[r.playerId] || injuries.byName?.[r.playerName?.toLowerCase()];
+          return !(inf && /out|ir|doubtful/i.test(inf.status));
+        });
+      }
       const top = [];
       for (const r of rows.slice(0, 10)) {
+        let injInfo = null;
+        if (injuries) { injInfo = injuries.byId?.[r.playerId] || injuries.byName?.[r.playerName?.toLowerCase()] || null; }
         let opp = null, ranks = null;
         try { opp = await (sport === 'NBA' ? nbaAdapter() : nflAdapter()).getSchedule ? null : null; } catch {}
         // fetch next game via getSchedule for the player's team
@@ -475,6 +486,7 @@ const appHandler = async (req, res) => {
         top.push({
           ...r,
           reason: `${r.playerName} averages ${r.avgPra} PRA in ${r.avgMinutes} MPG; over ${r.line}+ hit ${(r.hitRate.pct*100).toFixed(0)}% L5.${r.opponent ? ' vs ' + r.opponent + (r.homeAway === 'home' ? ' (home)' : ' (away)') + '.' : ''}`,
+          injury: injInfo,
         });
       }
       send(res, 200, { sport, period, minMinutes, recommended: top });

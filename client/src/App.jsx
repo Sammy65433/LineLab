@@ -473,6 +473,7 @@ function BoardPage() {
                 <div style={{fontWeight:700}}>{rp.playerName} ({rp.team}) — {STAT_LABEL[rp.stat]} {rp.line}+{rp.opponent ? ` vs ${rp.opponent}` : ''}</div>
                 <div className="muted">Avg {rp.avg} | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
                 <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
+                {rp.injury && <div className="warn">Injury: {rp.injury.status}</div>}
                 <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
               </div>
             ))}
@@ -504,6 +505,7 @@ function BoardPage() {
                 <div style={{fontWeight:700}}>{rp.playerName} — PRA {rp.line}+</div>
                 <div className="muted">Proj {rp.projected} | Hit rate {(rp.hitRate.pct*100).toFixed(0)}% | Edge {rp.edge !== null ? (rp.edge*100).toFixed(1)+'%' : 'n/a'}</div>
                 <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
+                {rp.injury && <div className="warn">Injury: {rp.injury.status}</div>}
                 <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
               </div>
             ))}
