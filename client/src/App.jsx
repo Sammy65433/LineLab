@@ -116,8 +116,6 @@ function PlayerPage({ sport: sportProp }) {
   const [query, setQuery] = useState('');
   const [players, setPlayers] = useState([]);
   const [playerId, setPlayerId] = useState('');
-  const [teamFilter, setTeamFilter] = useState(initialTeam || '');
-  useEffect(() => { if (initialTeam) setTeamFilter(initialTeam); }, [initialTeam]);
   const [playerFilter, setPlayerFilter] = useState('');
   const [limit, setLimit] = useState(20);
   const [stat, setStat] = useState('points');
