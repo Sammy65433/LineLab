@@ -572,6 +572,10 @@ function BoardPage({ sport: sportProp }) {
                 </tbody>
               </table>
             )
+          })()}
+          <div className="warn" style={{marginTop:8}}>Estimated, not guaranteed</div>
+        </div>
+      )}
       {weeklyPra && weeklyPra.recommended && weeklyPra.recommended.length > 0 && (
         <div className="panel">
           <h3>Weekly PRA watchlist (top by season PRA)</h3>
@@ -586,11 +590,6 @@ function BoardPage({ sport: sportProp }) {
               </div>
             ))}
           </div>
-        </div>
-      )}
-;
-          })()}
-          <div className="warn" style={{marginTop:8}}>Estimated, not guaranteed</div>
         </div>
       )}
     </div>
