@@ -140,6 +140,7 @@ async function loadLogs() {
           else if (kind === 'rushing') { r.rushAtt = toInt(st[spec.a]); r.rushYards = toInt(st[spec.y]); r.rushTD = toInt(st[spec.td]); }
           else { r.receptions = toInt(st[spec.a]); r.recYards = toInt(st[spec.y]); r.recTD = toInt(st[spec.td]); r.targets = spec.tg >= 0 ? toInt(st[spec.tg]) : r.receptions; }
           r.passRushYards = r.passYards + r.rushYards;
+          r.rushRecYards = r.rushYards + r.recYards;
           r.snaps = r.snaps || 40;
           r.dnp = false;
         }

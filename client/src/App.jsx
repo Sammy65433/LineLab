@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { api } from './api.js';
 
 const NBA_STATS = ['points','rebounds','assists','pra'];
-const NFL_STATS = ['passYards','rushYards','recYards','passRushYards','anytimeTD'];
+const NFL_STATS = ['passYards','rushYards','recYards','passRushYards','rushRecYards','anytimeTD'];
 
 const DEFAULT_LINES = {
   points:[15,20,25,30], rebounds:[5,8,10,12], assists:[5,8,10,12], pra:[30,35,40,45],
@@ -522,6 +522,21 @@ function BoardPage({ sport: sportProp }) {
         </div>
       </div>
       {err && <div className="warn">Live data error: {err}</div>}
+      {sport === 'NFL' && nflPra && nflPra.recommended && nflPra.recommended.length > 0 && (
+        <div className="panel">
+          <h3>NFL recommended props (pass/rush/rec)</h3>
+          <div className="grid">
+            {nflPra.recommended.map((rp,i) => (
+              <div className="card" key={i}>
+                <div style={{fontWeight:700}}>{rp.playerName} ({rp.team}) — {STAT_LABEL[rp.stat]} {rp.line}+{rp.opponent ? ` vs ${rp.opponent}` : ''}</div>
+                <div className="muted">Avg {rp.avg} | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
+                <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
+                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {data && (
         <div className="panel">
           <div className="muted">{data.count} props</div>
@@ -576,7 +591,7 @@ function BoardPage({ sport: sportProp }) {
           <div className="warn" style={{marginTop:8}}>Estimated, not guaranteed</div>
         </div>
       )}
-      {weeklyPra && weeklyPra.recommended && weeklyPra.recommended.length > 0 && (
+      {sport === 'NBA' && weeklyPra && weeklyPra.recommended && weeklyPra.recommended.length > 0 && (
         <div className="panel">
           <h3>Weekly PRA watchlist (top by season PRA)</h3>
           <div className="grid">

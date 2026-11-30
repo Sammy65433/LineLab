@@ -521,7 +521,7 @@ const appHandler = async (req, res) => {
       // injury filter
       let injuries = null;
       try { const a = nflAdapter(); if (typeof a.getInjuries === 'function') injuries = await a.getInjuries(); } catch {}
-      const markets = ['passYards','rushYards','recYards','passRushYards','anytimeTD'];
+      const markets = ['passYards','rushYards','recYards','passRushYards','rushRecYards','anytimeTD'];
       const rows = [];
       for (const p of players) {
         if (p.name.includes('Mahomes')) console.error('MAHOMES in loop, team:', p.team);
@@ -540,6 +540,7 @@ const appHandler = async (req, res) => {
           const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
           if (stat === 'anytimeTD') { if (avg < 0.3) continue; }
           else if (stat === 'passYards' || stat === 'passRushYards') { if (avg < 150) continue; }
+          else if (stat === 'rushRecYards') { if (avg < 50) continue; }
           else { if (avg < 40) continue; }
           const line = stat === 'anytimeTD' ? 0.5 : Math.max(5, Math.round(avg - 5));
           let hr;

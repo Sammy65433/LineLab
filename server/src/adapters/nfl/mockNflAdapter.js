@@ -50,7 +50,7 @@ export function generateLogs(player) {
     const snaps = Math.max(5, Math.round(player.base.snaps + (r()-0.5)*15));
     const dnp = r() < 0.05;
     if (dnp) {
-      logs.push({gameId:`${player.id}-w${w}`, date:d.toISOString().slice(0,10), week:17-w, opponent:opp.id, homeAway, snaps:0, passYards:0, rushYards:0, recYards:0, passRushYards:0, passTD:0, rushTD:0, recTD:0, dnp:true});
+      logs.push({gameId:`${player.id}-w${w}`, date:d.toISOString().slice(0,10), week:17-w, opponent:opp.id, homeAway, snaps:0, passYards:0, rushYards:0, recYards:0, passRushYards:0, rushRecYards:0, passTD:0, rushTD:0, recTD:0, dnp:true});
       continue;
     }
     const lowSnap = snaps < 15;
@@ -68,7 +68,8 @@ export function generateLogs(player) {
     const passTD = player.type==='QB' ? (lowSnap?0:Math.round(r()*1.5+0.3)) : 0;
     const rushTD = (player.type==='RB'||player.type==='QB') ? (lowSnap?0:Math.round(r()*0.6)) : 0;
     const recTD = (player.type==='WR'||player.type==='RB') ? (lowSnap?0:Math.round(r()*0.5)) : 0;
-    logs.push({gameId:`${player.id}-w${w}`, date:d.toISOString().slice(0,10), week:17-w, opponent:opp.id, homeAway, snaps, passYards:pass, rushYards:rush, recYards:rec, passRushYards:passRush, passTD, rushTD, recTD, dnp:false});
+    const rushRec = rush + rec;
+    logs.push({gameId:`${player.id}-w${w}`, date:d.toISOString().slice(0,10), week:17-w, opponent:opp.id, homeAway, snaps, passYards:pass, rushYards:rush, recYards:rec, passRushYards:passRush, rushRecYards:rushRec, passTD, rushTD, recTD, dnp:false});
   }
   logs.sort((a,b)=> b.date.localeCompare(a.date));
   return logs;
