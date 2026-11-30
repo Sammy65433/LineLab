@@ -947,53 +947,74 @@ function KalshiPage() {
 function CheatsheetPage({ sport }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [minGames, setMinGames] = useState(5);
+  const [minGames, setMinGames] = useState(3);
+  const [minHitRate, setMinHitRate] = useState(0.6);
   const load = async () => {
     setLoading(true);
     try {
       const sp = sport === 'ALL' ? 'NBA' : sport;
       const d = await (await fetch('/api/board?sport=' + sp + '&window=10&sort=hitRate')).json();
-      const perfect = (d.entries||[]).filter(e => e.hitRate && e.hitRate.pct === 1 && e.hitRate.games >= minGames);
-      setData({ ...d, perfect });
+      const filtered = (d.entries||[]).filter(e => e.hitRate && e.hitRate.games >= minGames && e.hitRate.pct >= minHitRate && e.book !== 'MockBook');
+      // group by hit count
+      const groups = {};
+      for (const e of filtered) {
+        const key = e.hitRate.hits + '/' + e.hitRate.games;
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(e);
+      }
+      setData({ ...d, filtered, groups });
     } catch (e) { setData({ error: String(e) }); }
     finally { setLoading(false); }
   };
-  useEffect(() => { load(); }, [sport, minGames]);
+  useEffect(() => { load(); }, [sport, minGames, minHitRate]);
   return (
     <div className="panel">
-      <h3>📋 Cheatsheet — Props hitting 100% of games</h3>
+      <h3>📋 Cheatsheet — Props by hit rate</h3>
       <div className="row" style={{marginBottom:8}}>
         <label>Min games</label>
         <input type="number" value={minGames} onChange={e=>setMinGames(Number(e.target.value))} style={{width:60}} />
+        <label>Min hit rate</label>
+        <select value={minHitRate} onChange={e=>setMinHitRate(Number(e.target.value))}>
+          <option value={1}>100%</option>
+          <option value={0.8}>80%+</option>
+          <option value={0.6}>60%+</option>
+          <option value={0.4}>40%+</option>
+          <option value={0}>All</option>
+        </select>
         <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
       </div>
-      {data && data.perfect && data.perfect.length === 0 && <div className="muted">No 100% hit-rate props found with {minGames}+ games.</div>}
-      {data && data.perfect && data.perfect.length > 0 && (
-        <table>
-          <thead><tr><th>Player</th><th>Team</th><th>Stat</th><th>Line</th><th>Hit rate</th><th>Games</th><th>Proj</th><th>Odds</th><th>Book</th></tr></thead>
-          <tbody>
-            {data.perfect.map((e,i) => (
-              <tr key={i}>
-                <td style={{fontWeight:700,display:'flex',alignItems:'center',gap:6}}>
-                  {e.team && <img src={'https://a.espncdn.com/i/teamlogos/' + (e.sport==='NBA'?'nba':'nfl') + '/500/' + e.team.toLowerCase() + '.png'} alt='' style={{width:20,height:20,objectFit:'contain'}} onError={ev=>ev.target.style.display='none'} />}
-                  {e.headshot && <img src={e.headshot} alt='' style={{width:24,height:24,borderRadius:'50%',objectFit:'cover'}} onError={ev=>ev.target.style.display='none'} />}
-                  {e.playerName}
-                </td>
-                <td>{e.team}</td>
-                <td>{STAT_LABEL[e.stat]}</td>
-                <td>{e.line}+</td>
-                <td><HitBadge pct={e.hitRate.pct} /> ({e.hitRate.hits}/{e.hitRate.games})</td>
-                <td>{e.hitRate.games}</td>
-                <td>{e.prediction.projected}</td>
-                <td>{e.overOdds}</td>
-                <td style={{fontSize:11}}>{e.book}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      {data && data.filtered && data.filtered.length === 0 && <div className="muted">No props match these filters.</div>}
+      {data && data.groups && Object.keys(data.groups).sort((a,b) => {
+        const [ah,ag] = a.split('/').map(Number);
+        const [bh,bg] = b.split('/').map(Number);
+        return (bh/bg) - (ah/ag);
+      }).map(key => (
+        <div key={key} className="panel" style={{marginBottom:8}}>
+          <h4>🎯 {key} hit rate</h4>
+          <table>
+            <thead><tr><th>Player</th><th>Team</th><th>Stat</th><th>Line</th><th>Odds</th><th>Proj</th><th>Book</th></tr></thead>
+            <tbody>
+              {data.groups[key].map((e,i) => (
+                <tr key={i}>
+                  <td style={{fontWeight:700,display:'flex',alignItems:'center',gap:6}}>
+                    {e.team && <img src={'https://a.espncdn.com/i/teamlogos/' + (e.sport==='NBA'?'nba':'nfl') + '/500/' + e.team.toLowerCase() + '.png'} alt='' style={{width:20,height:20,objectFit:'contain'}} onError={ev=>ev.target.style.display='none'} />}
+                    {e.headshot && <img src={e.headshot} alt='' style={{width:24,height:24,borderRadius:'50%',objectFit:'cover'}} onError={ev=>ev.target.style.display='none'} />}
+                    {e.playerName}
+                  </td>
+                  <td>{e.team}</td>
+                  <td>{STAT_LABEL[e.stat]}</td>
+                  <td>{e.line}+</td>
+                  <td>{e.overOdds}</td>
+                  <td>{e.prediction.projected}</td>
+                  <td style={{fontSize:11}}>{e.book}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
       {data && data.error && <div className="warn">{data.error}</div>}
-      <div className="warn" style={{marginTop:8}}>Estimated, not guaranteed — 100% hit rate is historical, not a guarantee.</div>
+      <div className="warn" style={{marginTop:8}}>Estimated, not guaranteed.</div>
     </div>
   );
 }
