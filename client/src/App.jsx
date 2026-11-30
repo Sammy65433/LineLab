@@ -460,7 +460,7 @@ function BoardPage({ sport: sportProp }) {
     finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [date, sport, stat, minHitRate, window, sort]);
   useEffect(() => {
     api.recommendedPra('NBA', 'week', 15).then(setWeeklyPra).catch(()=>{});
     api.recommendedNfl(10).then(setNflPra).catch(()=>{});
@@ -470,8 +470,7 @@ function BoardPage({ sport: sportProp }) {
     <div>
       <div className="panel">
         <div className="row">
-          <label>Date</label>
-          <input type="date" value={date} onChange={e=>setDate(e.target.value)} />
+
           <span className="muted" style={{fontWeight:700}}>{sport}</span>
           <label>Stat</label>
           <select value={stat} onChange={e=>{setStat(e.target.value); setLines(DEFAULT_LINES[e.target.value] || lines);}}>
