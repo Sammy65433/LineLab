@@ -475,6 +475,7 @@ function BoardPage({ sport: sportProp }) {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState(null);
   const [weeklyPra, setWeeklyPra] = useState(null);
+  const [trending, setTrending] = useState(null);
   useEffect(() => { api.recommendedPra('NBA', 'week', 15).then(setWeeklyPra).catch(()=>{}); }, []);
   const [dailyPra, setDailyPra] = useState(null);
   const [nflPra, setNflPra] = useState(null);
@@ -534,6 +535,25 @@ function BoardPage({ sport: sportProp }) {
                 <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+      {trending && trending.hot && (
+        <div className="panel">
+          <h3>🔥 Who's Hot / ❄️ Who's Cool</h3>
+          <div className="grid">
+            <div className="card">
+              <div style={{fontWeight:700,color:'#22c55e'}}>🔥 Hot (L5 vs L15)</div>
+              {trending.hot.map((t,i) => (
+                <div key={i} style={{fontSize:13,marginTop:4}}>{t.playerName} ({t.team}) — {t.avg5} vs {t.avg15} ({t.delta > 0 ? '+' : ''}{t.delta})</div>
+              ))}
+            </div>
+            <div className="card">
+              <div style={{fontWeight:700,color:'#60a5fa'}}>❄️ Cool (L5 vs L15)</div>
+              {trending.cool.map((t,i) => (
+                <div key={i} style={{fontSize:13,marginTop:4}}>{t.playerName} ({t.team}) — {t.avg5} vs {t.avg15} ({t.delta > 0 ? '+' : ''}{t.delta})</div>
+              ))}
+            </div>
           </div>
         </div>
       )}

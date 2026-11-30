@@ -569,6 +569,28 @@ const appHandler = async (req, res) => {
       return;
     }
 
+    if (path === '/api/trending') {
+      const sport = (q.sport || 'NBA').toUpperCase();
+      const stat = q.stat || (sport==='NBA'?'points':'passYards');
+      const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
+      const players = await listPlayers(sport, '');
+      const rows = [];
+      for (const p of players.slice(0, 60)) {
+        const logs = await getGameLogs(sport, p.id);
+        const elig = eligibleGames(logs, minMinutes);
+        if (elig.length < 8) continue;
+        const l5 = elig.slice(0,5);
+        const l15 = elig.slice(0,15);
+        const avg5 = l5.reduce((a,g)=>a+statValue(g,stat),0)/l5.length;
+        const avg15 = l15.reduce((a,g)=>a+statValue(g,stat),0)/l15.length;
+        const delta = avg5 - avg15;
+        rows.push({ playerId: p.id, playerName: p.name, team: p.team, stat, avg5: Number(avg5.toFixed(1)), avg15: Number(avg15.toFixed(1)), delta: Number(delta.toFixed(1)) });
+      }
+      rows.sort((a,b) => b.delta - a.delta);
+      send(res, 200, { sport, stat, hot: rows.slice(0,5), cool: rows.slice(-5).reverse() });
+      return;
+    }
+
     // teams
     if (path === '/api/teams') {
       const sport = (q.sport || 'NBA').toUpperCase();
