@@ -1,0 +1,502 @@
+import http from 'node:http';
+import { URL } from 'node:url';
+import { config } from './config.js';
+import { db } from './db.js';
+import { listPlayers, getPlayer, getGameLogs, getSchedule, getTeams, getOddsProps } from './services/dataService.js';
+import { computeDefenseRanks, defenseBucket, eligibleGames, hitRate, h2hGames, statValue, minutesOf } from './utils/stats.js';
+import { predictOver, impliedProbability } from './utils/prediction.js';
+import { nbaAdapter, nflAdapter } from './adapters/index.js';
+import { espnNbaAdapter } from './adapters/nba/espnNbaAdapter.js';
+import { generateReason } from './services/llmService.js';
+
+function send(res, status, body) {
+  const json = JSON.stringify(body);
+  res.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+  });
+  res.end(json);
+}
+
+function parseBody(req) {
+  return new Promise((resolve) => {
+    let data = '';
+    req.on('data', c => data += c);
+    req.on('end', () => {
+      try { resolve(data ? JSON.parse(data) : {}); } catch { resolve({}); }
+    });
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') { send(res, 204, {}); return; }
+  const url = new URL(req.url, `http://localhost:${config.port}`);
+  const path = url.pathname;
+  const q = Object.fromEntries(url.searchParams);
+
+  try {
+    if (path === '/api/debug/espn') {
+      const urls = [
+        'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard',
+        'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams?limit=1',
+      ];
+      const results = [];
+      for (const u of urls) {
+        try {
+          const r = await fetch(u);
+          const txt = await r.text();
+          results.push({ url: u, status: r.status, ok: r.ok, body: txt.slice(0,100) });
+        } catch (e) { results.push({ url: u, error: String(e), cause: String(e.cause) }); }
+      }
+      send(res, 200, { node: process.version, results, env_proxy: process.env.HTTPS_PROXY || process.env.HTTP_PROXY || 'none' });
+      return;
+    }
+    if (path === '/api/debug/bbs') {
+      try {
+        const r = await fetch('https://api.bigballsdata.com/v1/players?sport=basketball&league=nba&name=luka', { headers: { 'Authorization': 'Bearer ' + (process.env.BBS_API_KEY||''), 'x-api-key': process.env.BBS_API_KEY||'' } });
+        const txt = await r.text();
+        send(res, 200, { status: r.status, ok: r.ok, body: txt.slice(0,500) });
+      } catch (e) { send(res, 200, { error: String(e) }); }
+      return;
+    }
+    if (path === '/api/debug/ninjas') {
+      try {
+        const ctrl = new AbortController(); setTimeout(()=>ctrl.abort(),8000);
+        const r = await fetch('https://api.api-ninjas.com/v1/basketballplayers?team=LAL', { headers: { 'X-Api-Key': process.env.NINJAS_API_KEY||'' }, signal: ctrl.signal });
+        const txt = await r.text();
+        send(res, 200, { status: r.status, ok: r.ok, body: txt.slice(0,500) });
+      } catch (e) { send(res, 200, { error: String(e) }); }
+      return;
+    }
+    if (path === '/api/debug/python') {
+      try {
+        const r = await fetch((process.env.PYTHON_NBA_URL||'http://localhost:5001') + '/teams');
+        const txt = await r.text();
+        send(res, 200, { status: r.status, ok: r.ok, body: txt.slice(0,300) });
+      } catch (e) { send(res, 200, { error: String(e) }); }
+      return;
+    }
+    if (path === '/api/health') {
+      send(res, 200, { ok: true, time: new Date().toISOString() });
+      return;
+    }
+    if (path === '/api/source') { send(res, 200, { nba: 'ESPN live', ...espnNbaAdapter.getStatus() }); return; }
+
+    // players
+    if (path === '/api/players') {
+      const sport = (q.sport || 'NBA').toUpperCase();
+      const players = await listPlayers(sport, q.q || '');
+      send(res, 200, { sport, players });
+      return;
+    }
+    const mPlayer = path.match(/^\/api\/players\/(NBA|NFL)\/([^/]+)$/);
+    if (mPlayer) {
+      const sport = mPlayer[1];
+      const id = decodeURIComponent(mPlayer[2]);
+      const p = await getPlayer(sport, id);
+      send(res, 200, { player: p });
+      return;
+    }
+    const mLogs = path.match(/^\/api\/players\/(NBA|NFL)\/([^/]+)\/logs$/);
+    if (mLogs) {
+      const sport = mLogs[1];
+      const id = decodeURIComponent(mLogs[2]);
+      const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
+      const logs = await getGameLogs(sport, id);
+      send(res, 200, { sport, playerId: id, minMinutes, logs });
+      return;
+    }
+
+    // hit rates
+    const mHr = path.match(/^\/api\/players\/(NBA|NFL)\/([^/]+)\/hitrates$/);
+    if (mHr) {
+      const sport = mHr[1];
+      const id = decodeURIComponent(mHr[2]);
+      const stat = q.stat || (sport==='NBA'?'points':'recYards');
+      const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
+      const lines = (q.lines || '').split(',').filter(Boolean).map(Number);
+      const windows = (q.windows || '15,10,5').split(',').map(Number);
+      const logs = await getGameLogs(sport, id);
+      const result = {};
+      for (const line of lines) {
+        result[line] = {};
+        for (const w of windows) {
+          result[line][`L${w}`] = hitRate(logs, stat, line, w, minMinutes);
+        }
+      }
+      send(res, 200, { sport, playerId: id, stat, minMinutes, lines, windows, hitRates: result, totalGames: logs.length });
+      return;
+    }
+
+    // splits: opponent rank + h2h
+    const mSplit = path.match(/^\/api\/players\/(NBA|NFL)\/([^/]+)\/splits$/);
+    if (mSplit) {
+      const sport = mSplit[1];
+      const id = decodeURIComponent(mSplit[2]);
+      const stat = q.stat || (sport==='NBA'?'points':'recYards');
+      const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
+      const line = q.line ? Number(q.line) : null;
+      const opp = q.opponent || null;
+      const logs = await getGameLogs(sport, id);
+
+      // defense ranks from all players in sport? Use cached logs of this player's opponents only is insufficient.
+      // Compute from all seeded players' logs for better ranking.
+      const players = await listPlayers(sport, '');
+      let allLogs = [];
+      for (const p of players) {
+        const gl = await getGameLogs(sport, p.id);
+        allLogs = allLogs.concat(gl.map(g => ({...g, playerId: p.id})));
+      }
+      const { ranks, total } = computeDefenseRanks(allLogs, stat);
+
+      // bucket hit rates for this player
+      const buckets = { top10: [], middle: [], bottom10: [] };
+      for (const g of eligibleGames(logs, minMinutes)) {
+        const r = ranks[g.opponent];
+        const b = defenseBucket(r, total);
+        buckets[b].push(g);
+      }
+      const bucketRates = {};
+      if (line !== null) {
+        for (const b of ['top10','middle','bottom10']) {
+          const hr = hitRate(buckets[b], stat, line, buckets[b].length || 1, 0); // already eligible
+          // recompute properly without min filter double
+          const hits = buckets[b].filter(g=>statValue(g,stat)>=line).length;
+          bucketRates[b] = { hits, games: buckets[b].length, pct: buckets[b].length? hits/buckets[b].length : 0, avgRank: null };
+        }
+      }
+      // h2h
+      const targetOpp = opp || (logs[0]?.opponent);
+      const hh = h2hGames(logs, targetOpp);
+      const hhElig = eligibleGames(hh, minMinutes);
+      const hhHits = line !== null ? hhElig.filter(g=>statValue(g,stat)>=line).length : 0;
+      const hhAvg = hhElig.length ? hhElig.map(g=>statValue(g,stat)).reduce((a,b)=>a+b,0)/hhElig.length : null;
+
+      // team defense/offense perspective: team's defense performance vs ranked opponents (allowed)
+      const player = await getPlayer(sport, id);
+      const team = player?.team;
+      // offense: team players' stats vs defense ranks (same as player above but aggregated) - reuse allLogs filtered by team
+      const teamOffenseGames = allLogs.filter(g => {
+        // need player's team; map
+        return true;
+      });
+      // We'll provide team-level summary: for this team's games (as opponent? defense), allowed avg by bucket
+      // Defense perspective: when this team is the opponent, how much stat they allow, grouped by opponent offense rank (not computed here) -> skip detailed.
+
+      send(res, 200, {
+        sport, playerId: id, stat, minMinutes, line, totalTeams: total,
+        defenseRanks: ranks,
+        buckets: Object.fromEntries(Object.entries(buckets).map(([k,v])=>[k, v.length])),
+        bucketRates,
+        h2h: { opponent: targetOpp, games: hhElig.length, avg: hhAvg, hits: hhHits, hitRate: hhElig.length && line!==null ? hhHits/hhElig.length : null, warn: hhElig.length < 3 },
+        team,
+      });
+      return;
+    }
+
+    // prediction
+    const mPred = path.match(/^\/api\/players\/(NBA|NFL)\/([^/]+)\/prediction$/);
+    if (mPred) {
+      const sport = mPred[1];
+      const id = decodeURIComponent(mPred[2]);
+      const stat = q.stat || (sport==='NBA'?'points':'recYards');
+      const line = Number(q.line);
+      const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
+      const homeAway = q.homeAway || 'home';
+      const opponent = q.opponent || null;
+      const logs = await getGameLogs(sport, id);
+      // defense ranks
+      const players = await listPlayers(sport, '');
+      let allLogs = [];
+      for (const p of players) {
+        const gl = await getGameLogs(sport, p.id);
+        allLogs = allLogs.concat(gl.map(g => ({...g})));
+      }
+      const { ranks, total } = computeDefenseRanks(allLogs, stat);
+      const opponentRank = opponent ? ranks[opponent] : null;
+      const hh = opponent ? h2hGames(logs, opponent) : [];
+      const pred = predictOver({
+        games: logs, stat, line, minThreshold: minMinutes,
+        opponentRank, totalTeams: total, homeAway, h2hGamesList: hh,
+      });
+      // value flag if odds provided
+      let value = null;
+      if (q.odds) {
+        const imp = impliedProbability(Number(q.odds));
+        if (imp !== null) {
+          value = { impliedProb: Number(imp.toFixed(4)), edge: Number((pred.probability - imp).toFixed(4)), positive: pred.probability > imp };
+        }
+      }
+      send(res, 200, { sport, playerId: id, stat, line, minMinutes, opponent, homeAway, prediction: pred, value, disclaimer: 'Estimated, not guaranteed' });
+      return;
+    }
+
+    // games
+    if (path === '/api/games') {
+      const sport = (q.sport || 'NBA').toUpperCase();
+      const todayET = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+      const date = q.date || todayET();
+      const games = await getSchedule(sport, date);
+      send(res, 200, { sport, date, games });
+      return;
+    }
+
+    // board
+    if (path === '/api/board') {
+      const sport = (q.sport || 'ALL').toUpperCase();
+      const todayET = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+      const date = q.date || todayET();
+      const stat = (q.stat && q.stat !== 'undefined') ? q.stat : null;
+      let minHitRate = Number(q.minHitRate || 0);
+      if (minHitRate >= 1) minHitRate = minHitRate / 100;
+      const window = Number(q.window || 10);
+      const sort = q.sort || 'hitRate';
+      const sports = sport === 'ALL' ? ['NBA','NFL'] : [sport];
+      const entries = [];
+      for (const sp of sports) {
+        const props = await getOddsProps(sp, date);
+        const players = await listPlayers(sp, '');
+        const norm = s => (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z ]/g,'').replace(/\b(jr|sr|ii|iii|iv)\b/g,'').replace(/\s+/g,' ').trim();
+        const idByName = Object.fromEntries(players.map(p => [norm(p.name), p.id]));
+        const logsByPlayer = {};
+        for (const p of players) {
+          const gl = await getGameLogs(sp, p.id);
+          logsByPlayer[p.id] = gl;
+        }
+        for (const prop of props) {
+          const pid = logsByPlayer[prop.playerId] ? prop.playerId : idByName[norm(prop.playerName)];
+          const logs = logsByPlayer[pid] || [];
+          if (!logs || !logs.length) continue;
+          const marketToStat = { points:'points', rebounds:'rebounds', assists:'assists', pra:'pra', passYards:'passYards', rushYards:'rushYards', recYards:'recYards', passRushYards:'passRushYards' };
+          const statKey = marketToStat[prop.market] || (stat || prop.market);
+          if (stat && statKey !== stat) continue;
+          const minMinutes = sp==='NBA'?config.minMinutesNba:config.minSnapsNfl;
+          const hr = hitRate(logs, statKey, prop.line, window, minMinutes);
+          if (hr.pct < minHitRate) continue;
+          const midRank = 15;
+          const total = 30;
+          const pred = predictOver({ games: logs, stat: statKey, line: prop.line, minThreshold: minMinutes, opponentRank: midRank, totalTeams: total, homeAway: 'home', h2hGamesList: [] });
+          const imp = impliedProbability(prop.overOdds);
+          const edge = imp !== null ? pred.probability - imp : null;
+          entries.push({
+            sport: sp, date, gameId: prop.gameId, playerId: prop.playerId, playerName: prop.playerName,
+            team: prop.team, market: prop.market, stat: statKey, line: prop.line, overOdds: prop.overOdds,
+            generated: prop.generated || false,
+            hitRate: hr, window: `L${window}`,
+            prediction: pred, edge, impliedProb: imp,
+            reason: null,
+          });
+        }
+      }
+      if (sort === 'edge') entries.sort((a,b) => (b.edge||-99) - (a.edge||-99));
+      else entries.sort((a,b) => b.hitRate.pct - a.hitRate.pct);
+      const bestSet = new Set(entries.slice(0, 5));
+      for (const e of entries) {
+        const useLLM = bestSet.has(e);
+        e.reason = await generateReason({
+          player: e.playerName, stat: e.stat, line: e.line,
+          hitRate: e.hitRate, projected: e.prediction.projected,
+          prob: e.prediction.probability, edge: e.edge,
+          opponent: null,
+        }, useLLM);
+      }
+      const seen = new Set();
+      const unique = entries.filter(e => { const k = e.playerId + '|' + e.stat; if (seen.has(k)) return false; seen.add(k); return true; });
+      const praEntries = unique.filter(e => e.stat === 'pra');
+      const pool = praEntries.length >= 3 ? praEntries : unique;
+      const bestPicks = pool.slice(0, 5).map(e => ({ playerName: e.playerName, sport: e.sport, stat: e.stat, line: e.line, edge: e.edge, hitRate: e.hitRate, reason: e.reason }));
+      const praPool = entries.filter(e => e.stat === 'pra');
+      const recommendedPRA = (praPool.length ? praPool : entries).slice(0, 5).map(e => ({ playerName: e.playerName, sport: e.sport, stat: e.stat, line: e.line, edge: e.edge, hitRate: e.hitRate, projected: e.prediction.projected, reason: e.reason }));
+      send(res, 200, { date, sport, stat, minHitRate, window, sort, count: entries.length, entries, bestPicks, recommendedPRA });
+      return;
+    }
+
+    const mRoster = path.match(/^\/api\/teams\/(NBA|NFL)\/([^/]+)\/roster$/);
+    if (mRoster) {
+      const sport = mRoster[1];
+      const team = decodeURIComponent(mRoster[2]);
+      const stat = q.stat || (sport==='NBA'?'pra':'recYards');
+      const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
+      const a = sport === 'NBA' ? nbaAdapter() : nflAdapter();
+      let players = null;
+      if (typeof a.getRoster === 'function') players = await a.getRoster(team);
+      if (!players) players = (await listPlayers(sport, '')).filter(p => p.team === team);
+      const rows = [];
+      for (const p of players) {
+        const logs = await getGameLogs(sport, p.id);
+        const elig = eligibleGames(logs, minMinutes);
+        if (!elig.length) continue;
+        const avgMin = elig.reduce((a,g)=>a+minutesOf(g),0)/elig.length;
+        const avgSnaps = elig.reduce((a,g)=>a+Number(g.snaps||g.minutes||0),0)/elig.length;
+        const avgPts = elig.reduce((a,g)=>a+statValue(g,'points'),0)/elig.length;
+        const avgReb = elig.reduce((a,g)=>a+statValue(g,'rebounds'),0)/elig.length;
+        const avgAst = elig.reduce((a,g)=>a+statValue(g,'assists'),0)/elig.length;
+        const avgPra = elig.reduce((a,g)=>a+statValue(g,'pra'),0)/elig.length;
+        const avgPass = elig.reduce((a,g)=>a+statValue(g,'passYards'),0)/elig.length;
+        const avgRush = elig.reduce((a,g)=>a+statValue(g,'rushYards'),0)/elig.length;
+        const avgRec = elig.reduce((a,g)=>a+statValue(g,'recYards'),0)/elig.length;
+        const avgPR = elig.reduce((a,g)=>a+statValue(g,'passRushYards'),0)/elig.length;
+        const avgStat = elig.reduce((a,g)=>a+statValue(g,stat),0)/elig.length;
+        rows.push({
+          playerId: p.id, name: p.name, position: p.position,
+          games: logs.length, eligibleGames: elig.length,
+          avgMinutes: Number(avgMin.toFixed(1)),
+          avgSnaps: Number(avgSnaps.toFixed(1)),
+          avgPoints: Number(avgPts.toFixed(1)),
+          avgRebounds: Number(avgReb.toFixed(1)),
+          avgAssists: Number(avgAst.toFixed(1)),
+          avgPra: Number(avgPra.toFixed(1)),
+          avgPassYards: Number(avgPass.toFixed(1)),
+          avgRushYards: Number(avgRush.toFixed(1)),
+          avgRecYards: Number(avgRec.toFixed(1)),
+          avgPassRushYards: Number(avgPR.toFixed(1)),
+          avgStat: Number(avgStat.toFixed(1)),
+        });
+      }
+      rows.sort((a,b) => b.avgMinutes - a.avgMinutes);
+      const top = rows.slice(0, Number(q.limit || 6));
+      send(res, 200, { sport, team, stat, minMinutes, players: rows, top });
+      return;
+    }
+
+    const mRanks = path.match(/^\/api\/teams\/(NBA|NFL)\/ranks$/);
+    if (mRanks) {
+      const sport = mRanks[1];
+      if (sport === 'NBA') {
+        const r = await espnNbaAdapter.getTeamRatings();
+        const teams = r.teams.map(t => ({
+          team: t.team, offensiveRank: t.offRank, defensiveRank: t.defRank,
+          offAvg: t.ortg ?? t.ppg, defAvgAllowed: t.drtg ?? t.oppPpg,
+          ppg: t.ppg, oppPpg: t.oppPpg, ortg: t.ortg, drtg: t.drtg, games: t.games,
+        })).sort((a,b) => a.offensiveRank - b.offensiveRank);
+        send(res, 200, { sport, basis: r.basis, teams });
+        return;
+      }
+      const stat = q.stat || (sport==='NBA'?'points':'passRushYards');
+      const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
+      const players = await listPlayers(sport, '');
+      const offSum = {}, offN = {}, defSum = {}, defN = {};
+      for (const p of players) {
+        const logs = await getGameLogs(sport, p.id);
+        for (const g of logs) {
+          const elig = (g.minutes ?? g.snaps ?? 0) >= minMinutes && !((g.minutes??g.snaps??0)===0);
+          if (!elig) continue;
+          const v = statValue(g, stat);
+          offSum[p.team] = (offSum[p.team]||0)+v;
+          offN[p.team] = (offN[p.team]||0)+1;
+          const opp = g.opponent;
+          if (opp) {
+            defSum[opp] = (defSum[opp]||0)+v;
+            defN[opp] = (defN[opp]||0)+1;
+          }
+        }
+      }
+      const offEntries = Object.keys(offSum).map(t => ({team:t, avg: offN[t]? offSum[t]/offN[t]:0}));
+      const defEntries = Object.keys(defSum).map(t => ({team:t, avg: defN[t]? defSum[t]/defN[t]:0}));
+      offEntries.sort((a,b)=>b.avg-a.avg);
+      defEntries.sort((a,b)=>a.avg-b.avg);
+      const offRank = {}; offEntries.forEach((e,i)=>{offRank[e.team]=i+1;});
+      const defRank = {}; defEntries.forEach((e,i)=>{defRank[e.team]=i+1;});
+      const allTeams = [...new Set([...Object.keys(offSum),...Object.keys(defSum)])];
+      const result = allTeams.map(t => ({
+        team: t,
+        offensiveRank: offRank[t] || null,
+        defensiveRank: defRank[t] || null,
+        offAvg: offSum[t] && offN[t] ? Number((offSum[t]/offN[t]).toFixed(1)) : null,
+        defAvgAllowed: defSum[t] && defN[t] ? Number((defSum[t]/defN[t]).toFixed(1)) : null,
+      })).sort((a,b)=> (a.offensiveRank||99)-(b.offensiveRank||99));
+      send(res, 200, { sport, stat, minMinutes, teams: result });
+      return;
+    }
+
+    const mNext = path.match(/^\/api\/teams\/(NBA|NFL)\/([^/]+)\/next$/);
+    if (mNext) {
+      const sport = mNext[1];
+      const team = decodeURIComponent(mNext[2]);
+      const todayET = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+      const date = q.date || todayET();
+      const games = await getSchedule(sport, date);
+      const game = games.find(g => g.homeTeam === team || g.awayTeam === team);
+      if (!game) { send(res, 200, { sport, team, date, game: null }); return; }
+      const opponent = game.homeTeam === team ? game.awayTeam : game.homeTeam;
+      const homeAway = game.homeTeam === team ? 'home' : 'away';
+      send(res, 200, { sport, team, date, game, opponent, homeAway });
+      return;
+    }
+
+    if (path === '/api/recommended-pra') {
+      const sport = (q.sport || 'NBA').toUpperCase();
+      const period = q.period || 'week';
+      const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
+      const players = (await listPlayers(sport, '')).slice(0, 10);
+      const rows = [];
+      for (const p of players) {
+        const logs = await getGameLogs(sport, p.id);
+        const elig = eligibleGames(logs, minMinutes);
+        if (elig.length < 5) continue;
+        const avgPra = elig.reduce((a,g)=>a+statValue(g,'pra'),0)/elig.length;
+        const avgMin = elig.reduce((a,g)=>a+minutesOf(g),0)/elig.length;
+        // default line = rounded avgPra - 2
+        const line = Math.max(5, Math.round(avgPra - 2));
+        const hr = hitRate(logs, 'pra', line, 5, minMinutes);
+        rows.push({ playerId: p.id, playerName: p.name, team: p.team, period, avgPra: Number(avgPra.toFixed(1)), avgMinutes: Number(avgMin.toFixed(1)), line, hitRate: hr });
+      }
+      rows.sort((a,b) => b.avgPra - a.avgPra);
+      const top = [];
+      for (const r of rows.slice(0, 5)) {
+        let opp = null, ranks = null;
+        try { opp = await (sport === 'NBA' ? nbaAdapter() : nflAdapter()).getSchedule ? null : null; } catch {}
+        // fetch next game via getSchedule for the player's team
+        try {
+          const a = sport === 'NBA' ? nbaAdapter() : nflAdapter();
+          const sched = await a.getSchedule(new Date().toISOString().slice(0,10));
+          const g = (sched||[]).find(x => x.homeTeam === r.team || x.awayTeam === r.team);
+          if (g) {
+            const opponent = g.homeTeam === r.team ? g.awayTeam : g.homeTeam;
+            const homeAway = g.homeTeam === r.team ? 'home' : 'away';
+            r.opponent = opponent;
+            r.homeAway = homeAway;
+          }
+        } catch {}
+        top.push({
+          ...r,
+          reason: `${r.playerName} averages ${r.avgPra} PRA in ${r.avgMinutes} MPG; over ${r.line}+ hit ${(r.hitRate.pct*100).toFixed(0)}% L5.${r.opponent ? ' vs ' + r.opponent + (r.homeAway === 'home' ? ' (home)' : ' (away)') + '.' : ''}`,
+        });
+      }
+      send(res, 200, { sport, period, minMinutes, recommended: top });
+      return;
+    }
+
+    // teams
+    if (path === '/api/teams') {
+      const sport = (q.sport || 'NBA').toUpperCase();
+      const teams = await getTeams(sport);
+      send(res, 200, { sport, teams });
+      return;
+    }
+
+    send(res, 404, { error: 'not found' });
+  } catch (e) {
+    console.error('ROUTE ERROR:', e);
+    send(res, 500, { error: String(e && e.message || e) });
+  }
+});
+
+server.listen(config.port, () => {
+  console.log(`LineLab server listening on http://localhost:${config.port}`);
+  espnNbaAdapter.warm().then(st => console.log('ESPN ready', st)).catch(e => console.error('ESPN WARM FAILED:', e.message));
+});
+
+// scheduler: refresh cache periodically
+setInterval(async () => {
+  try {
+    // touch players to refresh logs
+    for (const sport of ['NBA','NFL']) {
+      const players = await listPlayers(sport, '');
+      for (const p of players.slice(0,3)) await getGameLogs(sport, p.id);
+    }
+    console.log('scheduled refresh done', new Date().toISOString());
+  } catch (e) { console.error('refresh err', e); }
+}, config.refreshMinutes * 60 * 1000);

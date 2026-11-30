@@ -1,0 +1,31 @@
+:root {
+  --bg:#0b1020; --panel:#1a1f3a; --panel2:#2a3158; --text:#f1f5f9; --muted:#a5b4fc;
+  --green:#22c55e; --red:#ef4444; --amber:#f59e0b; --blue:#6366f1; --pink:#ec4899; --cyan:#22d3ee; --violet:#8b5cf6;
+}
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(1200px 600px at 10% 0%, #1e1b4b 0%, #0b1020 60%); color:var(--text); }
+.app { max-width: 1200px; margin: 0 auto; padding: 16px; }
+header { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+header h1 { margin:0; font-size:24px; background: linear-gradient(90deg,#22d3ee,#8b5cf6,#ec4899); -webkit-background-clip:text; background-clip:text; color:transparent; }
+nav button { background:var(--panel2); color:var(--text); border:none; padding:8px 12px; border-radius:8px; cursor:pointer; margin-right:6px; }
+nav button.active { background:var(--blue); }
+.panel { background:var(--panel); border-radius:12px; padding:16px; margin-bottom:16px; }
+.row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+label { font-size:13px; color:var(--muted); }
+select, input { background:var(--panel2); color:var(--text); border:1px solid #475569; padding:6px 8px; border-radius:6px; }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th, td { padding:8px; text-align:left; border-bottom:1px solid #334155; }
+th { color:var(--muted); font-weight:600; }
+.badge { padding:2px 8px; border-radius:6px; font-size:12px; }
+.hit-high { background:#14532d; color:#bbf7d0; }
+.hit-mid { background:#713f12; color:#fde68a; }
+.hit-low { background:#7f1d1d; color:#fecaca; }
+.bar-wrap { display:flex; align-items:flex-end; gap:4px; height:120px; }
+.bar { background:var(--blue); width:18px; border-radius:3px 3px 0 0; position:relative; }
+.bar-line { position:absolute; left:-4px; right:-4px; height:2px; background:var(--amber); top: var(--top); }
+.warn { color:var(--amber); font-size:12px; }
+.muted { color:var(--muted); font-size:12px; }
+.grid { display:grid; grid-template-columns: repeat(auto-fit,minmax(280px,1fr)); gap:12px; }
+.card { background:var(--panel2); border-radius:10px; padding:12px; }
+.value-pos { color:var(--green); font-weight:600; }
+.value-neg { color:var(--red); }

@@ -1,0 +1,650 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { api } from './api.js';
+
+const NBA_STATS = ['points','rebounds','assists','pra'];
+const NFL_STATS = ['passYards','rushYards','recYards','passRushYards'];
+
+const DEFAULT_LINES = {
+  points:[15,20,25,30], rebounds:[5,8,10,12], assists:[5,8,10,12], pra:[30,35,40,45],
+  passYards:[200,250,300,350], rushYards:[30,50,70,90], recYards:[30,50,70,90], passRushYards:[250,300,350,400],
+};
+const STAT_LABEL = {
+  points:'Points', rebounds:'Rebounds', assists:'Assists', pra:'PRA',
+  passYards:'Pass Yards', rushYards:'Rush Yards', recYards:'Rec Yards', passRushYards:'Pass+Rush Yards',
+};
+
+function HitBadge({ pct }) {
+  const cls = pct >= 0.6 ? 'hit-high' : pct >= 0.4 ? 'hit-mid' : 'hit-low';
+  return <span className={`badge ${cls}`}>{(pct*100).toFixed(0)}%</span>;
+}
+
+export default function App() {
+  const [tab, setTab] = useState('player');
+  const [source, setSource] = useState('');
+  useEffect(() => { fetch('/api/source').then(r=>r.json()).then(d=>setSource(d.nba || 'unknown')).catch(()=>{}); }, []);
+  return (
+    <div className="app">
+      <header>
+        <h1>LineLab</h1>
+        <span className="muted" style={{fontSize:12}}>Data source: {source || 'unknown'}</span>
+        {source && source.includes('bundled') && (
+          <div style={{background:'#7f1d1d',color:'#fecaca',padding:'6px 10px',borderRadius:6,fontSize:12,marginTop:6}}>
+            Offline mode: live APIs are blocked or rate-limited. Stats are from the bundled 2026-27 roster (synthetic game logs). Whitelist api domains or wait for rate-limit reset for live data.
+          </div>
+        )}
+        <nav>
+          <button className={tab==='player'?'active':''} onClick={()=>setTab('player')}>Player</button>
+          <button className={tab==='board'?'active':''} onClick={()=>setTab('board')}>Daily Board</button>
+          <button className={tab==='teams'?'active':''} onClick={()=>setTab('teams')}>Teams</button>
+        </nav>
+      </header>
+      {tab==='player' ? <PlayerPage /> : tab==='board' ? <BoardPage /> : <TeamsPage />}
+    </div>
+  );
+}
+
+function PlayerPage() {
+  const [sport, setSport] = useState('NBA');
+  const [query, setQuery] = useState('');
+  const [players, setPlayers] = useState([]);
+  const [playerId, setPlayerId] = useState('');
+  const [stat, setStat] = useState('points');
+  const [minMinutes, setMinMinutes] = useState(15);
+  const [teamCode, setTeamCode] = useState('');
+  const [nextGame, setNextGame] = useState(null);
+  const [teamRank, setTeamRank] = useState(null);
+  const [lines, setLines] = useState(DEFAULT_LINES['points']);
+  const [lineInput, setLineInput] = useState('');
+  const [windows, setWindows] = useState([15,10,5]);
+  const [hrData, setHrData] = useState(null);
+  const [logs, setLogs] = useState([]);
+  const [splits, setSplits] = useState(null);
+  const [selectedLine, setSelectedLine] = useState(25);
+  const [homeAway, setHomeAway] = useState('home');
+  const [opponent, setOpponent] = useState('');
+  const [pred, setPred] = useState(null);
+  const [odds, setOdds] = useState('');
+  const [showCalc, setShowCalc] = useState(false);
+  const [opponentToggle, setOpponentToggle] = useState('player');
+
+  const stats = sport === 'NBA' ? NBA_STATS : NFL_STATS;
+
+  useEffect(() => { setStat(stats[0]); setMinMinutes(sport==='NBA'?15:10); setLines(DEFAULT_LINES[stats[0]] || [15,20,25,30]); }, [sport]);
+  useEffect(() => {
+    api.players(sport, query).then(d => setPlayers(d.players)).catch(()=>{});
+  }, [sport, query]);
+
+  useEffect(() => {
+    if (!playerId) return;
+    api.logs(sport, playerId, minMinutes).then(d => setLogs(d.logs)).catch(()=>{});
+    const p = players.find(x => x.id === playerId);
+    if (p) setTeamCode(p.team);
+  }, [sport, playerId, minMinutes, players]);
+
+  useEffect(() => {
+    if (!teamCode) return;
+    api.nextGame(sport, teamCode, new Date().toISOString().slice(0,10)).then(d => {
+      setNextGame(d);
+      if (d && d.opponent) setOpponent(d.opponent);
+      if (d && d.homeAway) setHomeAway(d.homeAway);
+    }).catch(()=>{});
+    api.ranks(sport, sport==='NBA'?'points':'passRushYards', minMinutes).then(d => {
+      const r = d.teams.find(t => t.team === teamCode);
+      setTeamRank(r || null);
+    }).catch(()=>{});
+  }, [sport, teamCode, minMinutes]);
+
+  const loadHitRates = async () => {
+    if (!playerId) return;
+    const d = await api.hitrates(sport, playerId, stat, lines, windows, minMinutes);
+    setHrData(d);
+  };
+
+  const loadSplits = async (line) => {
+    if (!playerId) return;
+    const d = await api.splits(sport, playerId, stat, line, minMinutes, opponent || undefined);
+    setSplits(d);
+  };
+
+  const loadPred = async (line) => {
+    if (!playerId) return;
+    const d = await api.prediction(sport, playerId, stat, line, minMinutes, homeAway, opponent || undefined, odds || undefined);
+    setPred(d);
+  };
+
+  useEffect(() => { if (playerId) loadHitRates(); }, [playerId, stat, lines.join(','), minMinutes]);
+
+  const addLine = () => {
+    const n = Number(lineInput);
+    if (!isNaN(n) && !lines.includes(n)) { setLines([...lines, n].sort((a,b)=>a-b)); }
+    setLineInput('');
+  };
+
+  const hitColor = (pct) => pct >= .6 ? 'var(--green)' : pct >= .4 ? 'var(--amber)' : 'var(--red)';
+
+  // chart data: last 15 eligible+ineligible? show all recent 15 games
+  const chartGames = logs.slice(0,15).reverse();
+
+  return (
+    <div>
+      <div className="panel">
+        <div className="row">
+          <label>Sport</label>
+          <select value={sport} onChange={e=>{setSport(e.target.value); setPlayerId('');}}>
+            <option value="NBA">NBA</option>
+            <option value="NFL">NFL</option>
+          </select>
+          <label>Player</label>
+          <input placeholder="search" value={query} onChange={e=>setQuery(e.target.value)} />
+          <select value={playerId} onChange={e=>setPlayerId(e.target.value)}>
+            <option value="">-- select --</option>
+            {players.map(p => <option key={p.id} value={p.id}>{p.name} ({p.team})</option>)}
+          </select>
+          <label>Stat</label>
+          <select value={stat} onChange={e=>{setStat(e.target.value); setLines(DEFAULT_LINES[e.target.value] || lines);}}>
+            {stats.map(s => <option key={s} value={s}>{STAT_LABEL[s]}</option>)}
+          </select>
+          <label>Min {sport==='NBA'?'minutes':'snaps'}</label>
+          <input type="number" value={minMinutes} onChange={e=>setMinMinutes(Number(e.target.value))} style={{width:60}} />
+        </div>
+      </div>
+
+      {playerId && (teamCode) && (
+        <div className="panel">
+          <div className="row">
+            <div className="card"><div className="muted">Team</div><div style={{fontWeight:700}}>{teamCode}</div></div>
+            {nextGame && nextGame.game && (
+              <div className="card"><div className="muted">Next game</div><div style={{fontWeight:700}}>{nextGame.homeAway === 'home' ? 'vs' : '@'} {nextGame.opponent}</div></div>
+            )}
+            {teamRank && (
+              <>
+                <div className="card"><div className="muted">Offensive rank</div><div style={{fontWeight:700}}>#{teamRank.offensiveRank}</div></div>
+                <div className="card"><div className="muted">Defensive rank</div><div style={{fontWeight:700}}>#{teamRank.defensiveRank}</div></div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      {playerId && (
+        <>
+          <div className="panel">
+            <h3>Alternate Lines (over) — {STAT_LABEL[stat]}</h3>
+            <div className="row" style={{marginBottom:8}}>
+              <input placeholder="add line" value={lineInput} onChange={e=>setLineInput(e.target.value)} />
+              <button onClick={addLine}>Add</button>
+              <span className="muted">Enter lines like 15,20,25</span>
+            </div>
+            {hrData && (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Line</th>
+                    {windows.map(w => <th key={w}>L{w} (hits/games)</th>)}
+                    {windows.map(w => <th key={w+'p'}>L{w} %</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map(line => (
+                    <tr key={line}>
+                      <td><strong>{line}+</strong></td>
+                      {windows.map(w => {
+                        const h = hrData.hitRates[line]?.[`L${w}`];
+                        return <td key={w}>{h ? `${h.hits}/${h.games}` : '-'}</td>;
+                      })}
+                      {windows.map(w => {
+                        const h = hrData.hitRates[line]?.[`L${w}`];
+                        const pct = h && h.games ? h.hits/h.games : 0;
+                        return <td key={w+'p'}>{h && h.games ? <HitBadge pct={pct} /> : <span className="muted">n/a</span>}</td>;
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <div className="muted" style={{marginTop:8}}>Sample sizes shown. Games under {minMinutes} {sport==='NBA'?'minutes':'snaps'} excluded.</div>
+          </div>
+
+          <div className="panel">
+            <h3>Game Log Bar Chart</h3>
+            <div className="row" style={{marginBottom:8}}>
+              <label>Line</label>
+              <select value={selectedLine ?? lines[0]} onChange={e=>setSelectedLine(Number(e.target.value))}>
+                {lines.map(l => <option key={l} value={l}>{l}+</option>)}
+              </select>
+            </div>
+            <div className="bar-wrap">
+              {chartGames.map((g, i) => {
+                const v = statValueSafe(g, stat);
+                const maxV = Math.max(...chartGames.map(x=>statValueSafe(x,stat)), 1);
+                const h = Math.round((v / maxV) * 110);
+                const line = selectedLine ?? lines[0];
+                const lineTop = Math.round((1 - line / maxV) * 110);
+                const below = v < line;
+                return (
+                  <div key={i} style={{display:'flex',flexDirection:'column',alignItems:'center'}}>
+                    <div className="bar" style={{height: h + 'px', background: below ? 'var(--red)' : 'var(--blue)'}}>
+                      {i === chartGames.length-1 && (
+                        <div className="bar-line" style={{top: Math.max(0,lineTop)+'px'}} />
+                      )}
+                    </div>
+                    <div className="muted" style={{fontSize:9,marginTop:2}}>{g.date.slice(5)}</div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="muted">Amber line = selected threshold. Red bars = under line.</div>
+          </div>
+
+          <div className="panel">
+            <h3>Opponent Ranking Splits</h3>
+            <div className="row" style={{marginBottom:8}}>
+              <label>Toggle</label>
+              <select value={opponentToggle} onChange={e=>setOpponentToggle(e.target.value)}>
+                <option value="player">Player offense vs defense ranks</option>
+                <option value="team">Team offense/defense vs ranked opponents</option>
+              </select>
+              <label>Line</label>
+              <select value={selectedLine ?? lines[0]} onChange={e=>{setSelectedLine(Number(e.target.value)); loadSplits(Number(e.target.value));}}>
+                {lines.map(l => <option key={l} value={l}>{l}+</option>)}
+              </select>
+              <button onClick={() => loadSplits(selectedLine ?? lines[0])}>Load</button>
+            </div>
+            {splits && (
+              <div>
+                <div className="muted">Total teams ranked: {splits.totalTeams}</div>
+                <table>
+                  <thead><tr><th>Bucket</th><th>Games</th><th>Hit rate</th></tr></thead>
+                  <tbody>
+                    {['top10','middle','bottom10'].map(b => {
+                      const r = splits.bucketRates[b];
+                      return (
+                        <tr key={b}>
+                          <td>{b === 'top10' ? 'Top-10 defenses' : b === 'bottom10' ? 'Bottom-10 defenses' : 'Middle'}</td>
+                          <td>{r ? r.games : 0}</td>
+                          <td>{r && r.games ? <HitBadge pct={r.hits/r.games} /> : <span className="muted">n/a</span>} {r ? `(${r.hits}/${r.games})` : ''}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                <h4 style={{marginTop:12}}>Versus same opponent</h4>
+                <div className="row">
+                  <label>Opponent</label>
+                  <input value={opponent} onChange={e=>setOpponent(e.target.value)} placeholder="e.g. BOS" />
+                  <button onClick={() => loadSplits(selectedLine ?? lines[0])}>Update</button>
+                </div>
+                {splits.h2h && (
+                  <div style={{marginTop:8}}>
+                    <div>Opponent: <strong>{splits.h2h.opponent}</strong></div>
+                    <div>Games: {splits.h2h.games} {splits.h2h.warn ? <span className="warn">⚠ fewer than 3 games — small sample</span> : ''}</div>
+                    <div>Average: {splits.h2h.avg !== null ? splits.h2h.avg.toFixed(1) : 'n/a'}</div>
+                    {splits.h2h.hitRate !== null && <div>Hit rate: <HitBadge pct={splits.h2h.hitRate} /> ({splits.h2h.hits}/{splits.h2h.games})</div>}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="panel">
+            <h3>Prediction — {STAT_LABEL[stat]} {selectedLine ?? lines[0]}+</h3>
+            <div className="row" style={{marginBottom:8}}>
+              <label>Home/Away</label>
+              <select value={homeAway} onChange={e=>setHomeAway(e.target.value)}>
+                <option value="home">Home</option>
+                <option value="away">Away</option>
+              </select>
+              <label>Opponent</label>
+              <input value={opponent} onChange={e=>setOpponent(e.target.value)} placeholder="team abbr" />
+              <label>Book over odds</label>
+              <input value={odds} onChange={e=>setOdds(e.target.value)} placeholder="-110" style={{width:80}} />
+              <button onClick={() => loadPred(selectedLine ?? lines[0])}>Predict</button>
+            </div>
+            {pred && (
+              <div>
+                <div className="grid">
+                  <div className="card">
+                    <div className="muted">Projected {STAT_LABEL[stat]}</div>
+                    <div style={{fontSize:24,fontWeight:700}}>{pred.prediction.projected}</div>
+                  </div>
+                  <div className="card">
+                    <div className="muted">Est. over probability</div>
+                    <div style={{fontSize:24,fontWeight:700}}>{(pred.prediction.probability*100).toFixed(1)}%</div>
+                  </div>
+                  <div className="card">
+                    <div className="muted">Std dev</div>
+                    <div style={{fontSize:24,fontWeight:700}}>{pred.prediction.sd}</div>
+                  </div>
+                </div>
+                {pred.value && (
+                  <div style={{marginTop:8}}>
+                    <span className={pred.value.positive ? 'value-pos' : 'value-neg'}>
+                      Edge: {(pred.value.edge*100).toFixed(1)}% {pred.value.positive ? '(VALUE)' : ''}
+                    </span>
+                    <span className="muted"> — implied {(pred.value.impliedProb*100).toFixed(1)}%</span>
+                    <div className="muted" style={{marginTop:4,fontSize:12}}>
+                      Edge = model probability − implied probability from book odds. Positive edge means the model thinks the over is more likely than the book's price implies.
+                    </div>
+                  </div>
+                )}
+                {pred.prediction.advanced && (
+                  <div className="panel" style={{marginTop:8,background:'var(--panel2)'}}>
+                    <h4 style={{margin:'0 0 6px'}}>Next-Gen style metrics</h4>
+                    <div className="grid">
+                      {sport === 'NBA' ? (
+                        <div className="card"><div className="muted">Per-36 {STAT_LABEL[stat]}</div><div style={{fontSize:18,fontWeight:700}}>{pred.prediction.advanced.per36.stat ?? 'n/a'}</div></div>
+                      ) : (
+                        <div className="card"><div className="muted">Per 100 snaps {STAT_LABEL[stat]}</div><div style={{fontSize:18,fontWeight:700}}>{pred.prediction.advanced.perSnap ?? 'n/a'}</div></div>
+                      )}
+                      <div className="card"><div className="muted">{sport === 'NBA' ? 'Minutes' : 'Snaps'} / game</div><div style={{fontSize:18,fontWeight:700}}>{pred.prediction.advanced.minutesPerGame ?? 'n/a'}</div></div>
+                      <div className="card"><div className="muted">Trend (L5 − L15)</div><div style={{fontSize:18,fontWeight:700}}>{pred.prediction.advanced.trendL5vsL15}</div></div>
+                      <div className="card"><div className="muted">Consistency (CV)</div><div style={{fontSize:18,fontWeight:700}}>{pred.prediction.advanced.consistencyCV ?? 'n/a'}</div></div>
+                    </div>
+                    <div className="muted" style={{marginTop:6,fontSize:12}}>
+                      Per-36 scales production to 36 minutes. Trend shows recent form vs baseline. CV (coefficient of variation) measures volatility — lower is more consistent.
+                    </div>
+                  </div>
+                )}
+                <div className="warn" style={{marginTop:8}}>Estimated, not guaranteed</div>
+                <button style={{marginTop:8}} onClick={()=>setShowCalc(!showCalc)}>{showCalc?'Hide':'How this is calculated'}</button>
+                {showCalc && (
+                  <div className="panel" style={{marginTop:8,background:'var(--panel2)'}}>
+                    <pre style={{whiteSpace:'pre-wrap',fontSize:12}}>{JSON.stringify(pred.prediction, null, 2)}</pre>
+                    <div className="muted">
+                      Model: weighted recent form (L5 50%, L10 30%, L15 20%), season average, head-to-head, opponent defense rank, home/away, minutes/snaps trend. Probability via normal distribution around projection.
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function statValueSafe(g, stat) {
+  const map = { points:'points', rebounds:'rebounds', assists:'assists', pra:'pra', passYards:'passYards', rushYards:'rushYards', recYards:'recYards', passRushYards:'passRushYards' };
+  const key = map[stat] || stat;
+  if (g[key] !== undefined && g[key] !== null) return Number(g[key]);
+  const snake = String(stat).replace(/([A-Z])/g,'_$1').toLowerCase();
+  if (g[snake] !== undefined && g[snake] !== null) return Number(g[snake]);
+  return 0;
+}
+
+function BoardPage() {
+  const [sport, setSport] = useState('ALL');
+  const [stat, setStat] = useState('');
+  const [minHitRate, setMinHitRate] = useState(0);
+  const [window, setWindow] = useState(10);
+  const [sort, setSort] = useState('hitRate');
+  const [date, setDate] = useState(new Date().toLocaleDateString('en-CA'));
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState(null);
+  const [weeklyPra, setWeeklyPra] = useState(null);
+
+  const load = async () => {
+    setLoading(true); setErr(null);
+    try {
+      const d = await api.board({ sport, stat: stat || undefined, minHitRate, window, sort, date });
+      setData(d);
+    } catch (e) { setErr(String(e.message || e)); }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    api.recommendedPra('NBA', 'week', 15).then(setWeeklyPra).catch(()=>{});
+  }, []);
+
+  return (
+    <div>
+      <div className="panel">
+        <div className="row">
+          <label>Date</label>
+          <input type="date" value={date} onChange={e=>setDate(e.target.value)} />
+          <label>Sport</label>
+          <select value={sport} onChange={e=>setSport(e.target.value)}>
+            <option value="ALL">All</option>
+            <option value="NBA">NBA</option>
+            <option value="NFL">NFL</option>
+          </select>
+          <label>Stat</label>
+          <select value={stat} onChange={e=>{setStat(e.target.value); setLines(DEFAULT_LINES[e.target.value] || lines);}}>
+            <option value="">Any</option>
+            {[...NBA_STATS,...NFL_STATS].map(s => <option key={s} value={s}>{STAT_LABEL[s]}</option>)}
+          </select>
+          <label>Min hit rate</label>
+          <input type="number" step="0.1" value={minHitRate} onChange={e=>setMinHitRate(Number(e.target.value))} style={{width:70}} />
+          <label>Window</label>
+          <select value={window} onChange={e=>setWindow(Number(e.target.value))}>
+            <option value={15}>L15</option>
+            <option value={10}>L10</option>
+            <option value={5}>L5</option>
+          </select>
+          <label>Sort</label>
+          <select value={sort} onChange={e=>setSort(e.target.value)}>
+            <option value="hitRate">Hit rate</option>
+            <option value="edge">Edge</option>
+          </select>
+          <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
+        </div>
+      </div>
+      {weeklyPra && weeklyPra.recommended && weeklyPra.recommended.length > 0 && (
+        <div className="panel">
+          <h3>Weekly PRA watchlist (top by season PRA)</h3>
+          <div className="grid">
+            {weeklyPra.recommended.map((rp,i) => (
+              <div className="card" key={i}>
+                <div style={{fontWeight:700}}>{rp.playerName} ({rp.team}) — PRA {rp.line}+</div>
+                <div className="muted">Avg PRA {rp.avgPra} in {rp.avgMinutes} MPG | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
+                <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
+                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {err && <div className="warn">Live data error: {err}</div>}
+      {data && data.recommendedPRA && data.recommendedPRA.length > 0 && (
+        <div className="panel">
+          <h3>Recommended PRA picks for today</h3>
+          <div className="grid">
+            {data.recommendedPRA.map((rp,i) => (
+              <div className="card" key={i}>
+                <div style={{fontWeight:700}}>{rp.playerName} — PRA {rp.line}+</div>
+                <div className="muted">Proj {rp.projected} | Hit rate {(rp.hitRate.pct*100).toFixed(0)}% | Edge {rp.edge !== null ? (rp.edge*100).toFixed(1)+'%' : 'n/a'}</div>
+                <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
+                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {data && data.bestPicks && data.bestPicks.length > 0 && (
+        <div className="panel">
+          <h3>Best picks for upcoming games (PRA preferred)</h3>
+          <div className="grid">
+            {data.bestPicks.map((bp,i) => (
+              <div className="card" key={i}>
+                <div style={{fontWeight:700}}>{bp.playerName} — {STAT_LABEL[bp.stat]} {bp.line}+</div>
+                <div className="muted">Edge: {bp.edge !== null ? (bp.edge*100).toFixed(1)+'%' : 'n/a'} | Hit rate {(bp.hitRate.pct*100).toFixed(0)}%</div>
+                <div style={{marginTop:6,fontSize:13}}>{bp.reason}</div>
+                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {data && (
+        <div className="panel">
+          <div className="muted">{data.count} props</div>
+          {(() => {
+            const groups = {};
+            for (const e of data.entries) {
+              const key = e.team || 'Unknown';
+              if (!groups[key]) groups[key] = [];
+              groups[key].push(e);
+            }
+            return (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Sport</th><th>Player</th><th>Stat</th><th>Line</th><th>Odds</th>
+                    <th>Hit rate</th><th>Proj</th><th>Prob</th><th>Edge</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.keys(groups).sort().map(team => (
+                    <React.Fragment key={team}>
+                      <tr style={{background:'var(--panel2)'}}>
+                        <td colSpan={9} style={{fontWeight:700}}>{team}</td>
+                      </tr>
+                      {groups[team].map((e,i) => (
+                        <tr key={team+'-'+i}>
+                          <td>{e.sport}</td>
+                          <td>{e.playerName}</td>
+                          <td>{STAT_LABEL[e.stat]}</td>
+                          <td>{e.line}+</td>
+                          <td>{e.overOdds}</td>
+                          <td><HitBadge pct={e.hitRate.pct} /> ({e.hitRate.hits}/{e.hitRate.games})</td>
+                          <td>{e.prediction.projected}</td>
+                          <td>{(e.prediction.probability*100).toFixed(1)}%</td>
+                          <td className={e.edge>0?'value-pos':'value-neg'}>{e.edge !== null ? (e.edge*100).toFixed(1)+'%' : '-'}</td>
+                        </tr>
+                      ))}
+                    </React.Fragment>
+                  ))}
+                </tbody>
+              </table>
+            );
+          })()}
+          <div className="warn" style={{marginTop:8}}>Estimated, not guaranteed</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TeamsPage() {
+  const [sport, setSport] = useState('NBA');
+  const [teams, setTeams] = useState([]);
+  const [team, setTeam] = useState('');
+  const [stat, setStat] = useState('pra');
+  const [minMinutes, setMinMinutes] = useState(15);
+  const [data, setData] = useState(null);
+  const [next, setNext] = useState(null);
+  const [teamRank, setTeamRank] = useState(null);
+  const [allRanks, setAllRanks] = useState(null);
+  const stats = sport === 'NBA' ? NBA_STATS : NFL_STATS;
+
+  useEffect(() => {
+    setStat(sport === 'NBA' ? 'pra' : 'passRushYards');
+    setMinMinutes(sport === 'NBA' ? 15 : 10);
+    api.teams(sport).then(d => { setTeams(d.teams); if (d.teams.length) setTeam(d.teams[0].id); }).catch(()=>{});
+    api.ranks(sport, sport==='NBA'?'points':'passRushYards', sport==='NBA'?15:10).then(d => setAllRanks(d)).catch(()=>{});
+  }, [sport]);
+
+  useEffect(() => {
+    if (!team) return;
+    api.roster(sport, team, stat, minMinutes, 6).then(setData).catch(()=>{});
+    api.nextGame(sport, team, new Date().toISOString().slice(0,10)).then(setNext).catch(()=>{});
+  }, [sport, team, stat, minMinutes]);
+  useEffect(() => {
+    if (!allRanks || !team) return;
+    const r = allRanks.teams.find(t => t.team === team);
+    setTeamRank(r || null);
+  }, [allRanks, team]);
+
+  return (
+    <div>
+      <div className="panel">
+        <div className="row">
+          <label>Sport</label>
+          <select value={sport} onChange={e=>setSport(e.target.value)}>
+            <option value="NBA">NBA</option>
+            <option value="NFL">NFL</option>
+          </select>
+          <label>Team</label>
+          <select value={team} onChange={e=>setTeam(e.target.value)}>
+            {teams.map(t => <option key={t.id} value={t.id}>{t.name} ({t.id})</option>)}
+          </select>
+          <label>Stat</label>
+          <select value={stat} onChange={e=>{setStat(e.target.value); setLines(DEFAULT_LINES[e.target.value] || lines);}}>
+            {stats.map(s => <option key={s} value={s}>{STAT_LABEL[s]}</option>)}
+          </select>
+          <label>Min {sport==='NBA'?'minutes':'snaps'}</label>
+          <input type="number" value={minMinutes} onChange={e=>setMinMinutes(Number(e.target.value))} style={{width:60}} />
+        </div>
+      </div>
+      {(next || teamRank) && (
+        <div className="panel">
+          <div className="row">
+            {next && next.game && (
+              <div className="card">
+                <div className="muted">Next game</div>
+                <div style={{fontWeight:700}}>{next.homeAway === 'home' ? 'vs' : '@'} {next.opponent}</div>
+              </div>
+            )}
+            {teamRank && (
+              <>
+                <div className="card"><div className="muted">Offensive rank</div><div style={{fontWeight:700}}>#{teamRank.offensiveRank} ({teamRank.offAvg})</div></div>
+                <div className="card"><div className="muted">Defensive rank</div><div style={{fontWeight:700}}>#{teamRank.defensiveRank} ({teamRank.defAvgAllowed} allowed)</div></div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      {data && (
+        <div className="panel">
+          <h3>Top players by minutes — {data.team} ({STAT_LABEL[data.stat]})</h3>
+          {sport === 'NBA' ? (
+          <table>
+            <thead>
+              <tr><th>#</th><th>Player</th><th>Pos</th><th>Games</th><th>MPG</th><th>PPG</th><th>RPG</th><th>APG</th><th>PRA</th></tr>
+            </thead>
+            <tbody>
+              {data.players.map((p,i) => (
+                <tr key={p.playerId} style={i < 6 ? {} : {opacity:0.6}}>
+                  <td>{i+1}{i < 6 ? ' ⭐' : ''}</td>
+                  <td>{p.name}</td>
+                  <td>{p.position}</td>
+                  <td>{p.games}</td>
+                  <td>{p.avgMinutes}</td>
+                  <td>{p.avgPoints}</td>
+                  <td>{p.avgRebounds}</td>
+                  <td>{p.avgAssists}</td>
+                  <td>{p.avgPra}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          ) : (
+          <table>
+            <thead>
+              <tr><th>#</th><th>Player</th><th>Pos</th><th>Games</th><th>Snaps</th><th>PassYds</th><th>RushYds</th><th>RecYds</th><th>Pass+Rush</th></tr>
+            </thead>
+            <tbody>
+              {data.players.map((p,i) => (
+                <tr key={p.playerId} style={i < 6 ? {} : {opacity:0.6}}>
+                  <td>{i+1}{i < 6 ? ' ⭐' : ''}</td>
+                  <td>{p.name}</td>
+                  <td>{p.position}</td>
+                  <td>{p.games}</td>
+                  <td>{p.avgSnaps}</td>
+                  <td>{p.avgPassYards}</td>
+                  <td>{p.avgRushYards}</td>
+                  <td>{p.avgRecYards}</td>
+                  <td>{p.avgPassRushYards}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          )}
+          <div className="muted" style={{marginTop:8}}>Top 6 by average minutes highlighted. Low-minute games excluded.</div>
+        </div>
+      )}
+    </div>
+  );
+}
