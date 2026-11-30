@@ -36,9 +36,9 @@ export default function App() {
         <div style={{textAlign:'center',maxWidth:480,padding:24}}>
           <h1 style={{fontSize:56,background:'linear-gradient(90deg,#22d3ee,#8b5cf6,#ec4899,#f59e0b)',WebkitBackgroundClip:'text',backgroundClip:'text',color:'transparent',marginBottom:16}}>LineLab</h1>
           <p style={{color:'#a5b4fc',fontSize:18,marginBottom:24}}>AI-powered prop research for NBA & NFL. Hit rates, predictions, value flags, and daily boards — all in one place.</p>
-          <div style={{marginBottom:24,position:'relative',maxWidth:500,margin:'0 auto 24px',minHeight:320,background:'rgba(255,255,255,0.05)',borderRadius:16,padding:8}}>
+          <div style={{marginBottom:24,position:'relative',maxWidth:700,margin:'0 auto 24px',minHeight:400,background:'linear-gradient(135deg, rgba(99,102,241,0.15) 0%, rgba(139,92,246,0.1) 50%, rgba(236,72,153,0.1) 100%)',borderRadius:20,padding:16,boxShadow:'0 20px 60px rgba(0,0,0,0.5), inset 0 0 40px rgba(99,102,241,0.1)'}}>
             {['NbaComic1.webp','NbaComic2.webp','NbaComic3.jpg','NbaComic4.jpg','NbaComic5.jpg','NbaComic6.jpg','NbaComic7.jpg','NbaComic8.jpg','NbaComic9.jpg','NbaComic10.jpg','NbaComic11.jpg','NbaComic12.jpg'].map((img,i) => (
-              <img key={i} src={'/' + img} alt='' style={{width:'100%',maxHeight:320,objectFit:'contain',borderRadius:12,boxShadow:'0 8px 24px rgba(0,0,0,0.4)',position: i===0?'relative':'absolute',top:0,left:0,opacity: i === welcomeSlide ? 1 : 0,transition:'opacity 1s ease-in-out'}} />
+              <img key={i} src={'/' + img} alt='' style={{width:'100%',maxHeight:380,objectFit:'contain',borderRadius:12,boxShadow:'0 8px 24px rgba(0,0,0,0.4)',position: i===0?'relative':'absolute',top:0,left:0,opacity: i === welcomeSlide ? 1 : 0,transition:'opacity 1s ease-in-out'}} />
             ))}
             <div style={{display:'flex',justifyContent:'center',gap:6,marginTop:12}}>
               {Array.from({length:12}).map((_,i) => (
