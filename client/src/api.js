@@ -21,5 +21,6 @@ export const api = {
   roster: (sport, team, stat, minMinutes, limit=6) => get(`/teams/${sport}/${encodeURIComponent(team)}/roster?stat=${stat}&minMinutes=${minMinutes}&limit=${limit}`),
   ranks: (sport, stat, minMinutes) => get(`/teams/${sport}/ranks?stat=${stat}&minMinutes=${minMinutes}`),
   recommendedPra: (sport, period, minMinutes) => get(`/recommended-pra?sport=${sport}&period=${period}&minMinutes=${minMinutes}`),
+  recommendedNfl: (minMinutes) => get(`/recommended-nfl?minMinutes=${minMinutes}`),
   nextGame: (sport, team, date) => get(`/teams/${sport}/${encodeURIComponent(team)}/next?date=${date}`),
 };

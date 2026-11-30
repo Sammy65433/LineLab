@@ -398,6 +398,7 @@ function BoardPage() {
   const [err, setErr] = useState(null);
   const [weeklyPra, setWeeklyPra] = useState(null);
   const [dailyPra, setDailyPra] = useState(null);
+  const [nflPra, setNflPra] = useState(null);
 
   const load = async () => {
     setLoading(true); setErr(null);
@@ -411,6 +412,7 @@ function BoardPage() {
   useEffect(() => { load(); }, []);
   useEffect(() => {
     api.recommendedPra('NBA', 'week', 15).then(setWeeklyPra).catch(()=>{});
+    api.recommendedNfl(10).then(setNflPra).catch(()=>{});
   }, []);
 
   return (
@@ -455,6 +457,21 @@ function BoardPage() {
               <div className="card" key={i}>
                 <div style={{fontWeight:700}}>{rp.playerName} ({rp.team}) — PRA {rp.line}+{rp.opponent ? ` vs ${rp.opponent}` : ''}</div>
                 <div className="muted">Avg PRA {rp.avgPra} in {rp.avgMinutes} MPG | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
+                <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
+                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {nflPra && nflPra.recommended && nflPra.recommended.length > 0 && (
+        <div className="panel">
+          <h3>NFL recommended props (pass/rush/rec)</h3>
+          <div className="grid">
+            {nflPra.recommended.map((rp,i) => (
+              <div className="card" key={i}>
+                <div style={{fontWeight:700}}>{rp.playerName} ({rp.team}) — {STAT_LABEL[rp.stat]} {rp.line}+{rp.opponent ? ` vs ${rp.opponent}` : ''}</div>
+                <div className="muted">Avg {rp.avg} | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
                 <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
                 <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
               </div>

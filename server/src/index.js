@@ -481,6 +481,42 @@ const appHandler = async (req, res) => {
       return;
     }
 
+    if (path === '/api/recommended-nfl') {
+      const sport = 'NFL';
+      const minMinutes = Number(q.minMinutes || config.minSnapsNfl);
+      const players = await listPlayers(sport, '');
+      const markets = ['passYards','rushYards','recYards','passRushYards'];
+      const rows = [];
+      for (const p of players.slice(0, 40)) {
+        const logs = await getGameLogs(sport, p.id);
+        const elig = eligibleGames(logs, minMinutes);
+        if (elig.length < 5) continue;
+        for (const stat of markets) {
+          const vals = elig.map(g => statValue(g, stat));
+          const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
+          if (avg < 10) continue;
+          const line = Math.max(5, Math.round(avg - 5));
+          const hr = hitRate(logs, stat, line, 5, minMinutes);
+          if (hr.pct < 0.6) continue;
+          // opponent
+          let opp = null, homeAway = null;
+          try {
+            const sched = await getSchedule(sport, new Date().toISOString().slice(0,10));
+            const g = (sched||[]).find(x => x.homeTeam === p.team || x.awayTeam === p.team);
+            if (g) { opp = g.homeTeam === p.team ? g.awayTeam : g.homeTeam; homeAway = g.homeTeam === p.team ? 'home' : 'away'; }
+          } catch {}
+          rows.push({ playerId: p.id, playerName: p.name, team: p.team, position: p.position, stat, avg: Number(avg.toFixed(1)), line, hitRate: hr, opponent: opp, homeAway });
+        }
+      }
+      rows.sort((a,b) => b.hitRate.pct - a.hitRate.pct || b.avg - a.avg);
+      const top = rows.slice(0, 10).map(r => ({
+        ...r,
+        reason: `${r.playerName} (${r.position}) averages ${r.avg} ${r.stat} in ${r.homeAway==='home'?'home':'away'} vs ${r.opponent||'TBD'}.`,
+      }));
+      send(res, 200, { sport, minMinutes, recommended: top });
+      return;
+    }
+
     // teams
     if (path === '/api/teams') {
       const sport = (q.sport || 'NBA').toUpperCase();

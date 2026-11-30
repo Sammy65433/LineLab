@@ -94,7 +94,7 @@ export const ninjasNflAdapter = {
   },
   async getSchedule(date) {
     const data = await getJson(`/americanfootballgames?date=${date}`);
-    if (!Array.isArray(data) || data.length === 0) return nflMockAdapter.getSchedule(date);
+    if (!Array.isArray(data) || data.length < 10) return nflMockAdapter.getSchedule(date);
     return data.map(g => ({
       id: `ninjas-game-${g.game_id}`,
       sport: 'NFL', date: g.date || date,
