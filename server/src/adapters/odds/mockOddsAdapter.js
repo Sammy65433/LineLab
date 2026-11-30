@@ -33,9 +33,10 @@ export const mockOddsAdapter = {
     const players = sport==='NBA' ? NBA_PLAYERS : (sport==='NFL' ? NFL_PLAYERS : []);
     const games = sport==='NBA' ? await nbaMockAdapter.getSchedule(date) : await nflMockAdapter.getSchedule(date);
     const props = [];
-    // pick 3 players per game
+    // pick players whose team is in this game
     for (const g of games) {
-      const ps = players.slice(0,3);
+      const gamePlayers = players.filter(p => p.team === g.homeTeam || p.team === g.awayTeam);
+      const ps = gamePlayers.length ? gamePlayers.slice(0,8) : players.slice(0,8);
       for (const p of ps) {
         for (const l of linesForPlayer(sport, p)) {
           props.push({
