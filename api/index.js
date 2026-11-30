@@ -1,3 +1,4 @@
-// Vercel serverless function — handles all /api/* routes
-import handler from '../server/src/index.js';
-export default handler;
+export default async function handler(req, res) {
+  const mod = await import('../server/src/index.js');
+  return mod.default(req, res);
+}
