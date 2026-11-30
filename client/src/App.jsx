@@ -1062,31 +1062,40 @@ function EVPage() {
   const renderSport = (d, label) => {
     if (!d || !d.entries) return null;
     const evs = filterEntries(d);
+    // group by team
+    const byTeam = {};
+    for (const e of evs) {
+      const t = e.team || 'Unknown';
+      if (!byTeam[t]) byTeam[t] = [];
+      byTeam[t].push(e);
+    }
     return (
       <div className="panel">
         <h3>💰 {label} — Positive EV Bets</h3>
         {evs.length === 0 && <div className="muted">No +EV bets found.</div>}
-        {evs.length > 0 && (
-          <table>
-            <thead><tr><th>Player</th><th>Team</th><th>Stat</th><th>Line</th><th>Odds</th><th>Hit rate</th><th>Prob</th><th>Edge</th><th>EV ($100)</th><th>Book</th></tr></thead>
-            <tbody>
-              {evs.map((e,i) => (
-                <tr key={i}>
-                  <td style={{fontWeight:700,display:'flex',alignItems:'center',gap:6}}>{e.headshot && <img src={e.headshot} alt='' style={{width:24,height:24,borderRadius:'50%',objectFit:'cover'}} onError={ev=>ev.target.style.display='none'} />}{e.playerName}</td>
-                  <td>{e.team}</td>
-                  <td>{STAT_LABEL[e.stat]}</td>
-                  <td>{e.line}+</td>
-                  <td>{e.overOdds}</td>
-                  <td><HitBadge pct={e.hitRate.pct} /> ({e.hitRate.hits}/{e.hitRate.games})</td>
-                  <td>{(e.prediction.probability*100).toFixed(1)}%</td>
-                  <td className={e.edge>0?'value-pos':'value-neg'}>{(e.edge*100).toFixed(1)}%</td>
-                  <td className="value-pos">${e.ev.toFixed(2)}</td>
-                  <td style={{fontSize:11}}>{e.book}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        {Object.keys(byTeam).sort().map(team => (
+          <div key={team} style={{marginBottom:12}}>
+            <div style={{fontWeight:700,background:'var(--panel2)',padding:'4px 8px',borderRadius:4}}>{team}</div>
+            <table>
+              <thead><tr><th>Player</th><th>Stat</th><th>Line</th><th>Odds</th><th>Hit rate</th><th>Prob</th><th>Edge</th><th>EV ($100)</th><th>Book</th></tr></thead>
+              <tbody>
+                {byTeam[team].map((e,i) => (
+                  <tr key={i}>
+                    <td style={{fontWeight:700,display:'flex',alignItems:'center',gap:6}}>{e.headshot && <img src={e.headshot} alt='' style={{width:24,height:24,borderRadius:'50%',objectFit:'cover'}} onError={ev=>ev.target.style.display='none'} />}{e.playerName}</td>
+                    <td>{STAT_LABEL[e.stat]}</td>
+                    <td>{e.line}+</td>
+                    <td>{e.overOdds}</td>
+                    <td><HitBadge pct={e.hitRate.pct} /> ({e.hitRate.hits}/{e.hitRate.games})</td>
+                    <td>{(e.prediction.probability*100).toFixed(1)}%</td>
+                    <td className={e.edge>0?'value-pos':'value-neg'}>{(e.edge*100).toFixed(1)}%</td>
+                    <td className="value-pos">${e.ev.toFixed(2)}</td>
+                    <td style={{fontSize:11}}>{e.book}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
       </div>
     );
   };
