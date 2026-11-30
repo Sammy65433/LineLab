@@ -1211,9 +1211,15 @@ function GamesPage() {
             {games.map((g,i) => (
               <tr key={i}>
                 <td>{g.date}</td>
-                <td style={{fontWeight:700}}>{g.awayTeam}</td>
+                <td style={{fontWeight:700,display:'flex',alignItems:'center',gap:4}}>
+                  <img src={'https://a.espncdn.com/i/teamlogos/' + (label==='NBA'?'nba':'nfl') + '/500/' + (g.awayTeam||'').toLowerCase() + '.png'} alt='' style={{width:20,height:20,objectFit:'contain'}} onError={ev=>ev.target.style.display='none'} />
+                  {g.awayTeam}
+                </td>
                 <td>@</td>
-                <td style={{fontWeight:700}}>{g.homeTeam}</td>
+                <td style={{fontWeight:700,display:'flex',alignItems:'center',gap:4}}>
+                  <img src={'https://a.espncdn.com/i/teamlogos/' + (label==='NBA'?'nba':'nfl') + '/500/' + (g.homeTeam||'').toLowerCase() + '.png'} alt='' style={{width:20,height:20,objectFit:'contain'}} onError={ev=>ev.target.style.display='none'} />
+                  {g.homeTeam}
+                </td>
                 <td className="muted">{g.status || 'Scheduled'}</td>
               </tr>
             ))}
