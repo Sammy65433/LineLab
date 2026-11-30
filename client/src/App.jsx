@@ -585,6 +585,7 @@ function BoardPage({ sport: sportProp }) {
       {trending && trending.hot && (
         <div className="panel">
           <h3>🔥 Who's Hot / ❄️ Who's Cool</h3>
+          <div className="muted" style={{fontSize:12,marginBottom:6}}>L5 = average of last 5 games. L15 = average of last 15 games. If L5 is higher than L15, the player is trending UP (hot). If L5 is lower, they are trending DOWN (cool). The number in parentheses is the difference.</div>
           <div className="grid">
             <div className="card">
               <div style={{fontWeight:700,color:'#22c55e'}}>🔥 Hot (L5 vs L15)</div>
