@@ -99,6 +99,7 @@ function PlayerPage({ sport: sportProp }) {
   const [nextGame, setNextGame] = useState(null);
   const [teamRank, setTeamRank] = useState(null);
   const [oppRank, setOppRank] = useState(null);
+  const [oppRanks, setOppRanks] = useState(null);
   const [lines, setLines] = useState(DEFAULT_LINES['points']);
   const [lineInput, setLineInput] = useState('');
   const [windows, setWindows] = useState([15,10,5]);
@@ -143,8 +144,10 @@ function PlayerPage({ sport: sportProp }) {
 
   useEffect(() => {
     if (!opponent) return;
-    api.ranks(sport, sport==='NBA'?'points':'passRushYards', minMinutes).then(d => {
-      const r = d.teams.find(t => t.team === opponent);
+    const stats = sport === 'NBA' ? NBA_STATS : NFL_STATS;
+    Promise.all(stats.map(st => api.ranks(sport, st, minMinutes).then(d => ({stat: st, rank: d.teams.find(t => t.team === opponent)})))).then(results => {
+      setOppRanks(results);
+      const r = results.find(x => x.stat === (sport==='NBA'?'points':'passRushYards'))?.rank;
       setOppRank(r || null);
     }).catch(()=>{});
   }, [sport, opponent, minMinutes]);
@@ -229,6 +232,14 @@ function PlayerPage({ sport: sportProp }) {
             )}
             {oppRank && (
               <div className="card"><div className="muted">Opp def rank</div><div style={{fontWeight:700}}>#{oppRank.defensiveRank} ({oppRank.defAvgAllowed} allowed)</div></div>
+            )}
+            {oppRanks && (
+              <div className="card" style={{minWidth:200}}>
+                <div className="muted">Opponent def ranks</div>
+                {oppRanks.map((r,i) => (
+                  <div key={i} style={{fontSize:12}}>{STAT_LABEL[r.stat]}: #{r.rank?.defensiveRank ?? 'n/a'}</div>
+                ))}
+              </div>
             )}
           </div>
         </div>
