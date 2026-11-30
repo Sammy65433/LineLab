@@ -35,7 +35,7 @@ export default function App() {
           <h1 style={{fontSize:56,background:'linear-gradient(90deg,#22d3ee,#8b5cf6,#ec4899,#f59e0b)',WebkitBackgroundClip:'text',backgroundClip:'text',color:'transparent',marginBottom:16}}>LineLab</h1>
           <p style={{color:'#a5b4fc',fontSize:18,marginBottom:24}}>AI-powered prop research for NBA & NFL. Hit rates, predictions, value flags, and daily boards — all in one place.</p>
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(120px,1fr))',gap:12,marginBottom:24}}>
-            {['NbaComic1.webp','NbaComic2.webp','NbaComic3.jpg','NbaComic4.jpg','NbaComic5.jpg','NbaComic6.jpg','NbaComic7.jpg'].map((img,i) => (
+            {['NbaComic1.webp','NbaComic2.webp','NbaComic3.jpg','NbaComic4.jpg','NbaComic5.jpg','NbaComic6.jpg','NbaComic7.jpg','NbaComic8.jpg','NbaComic9.jpg','NbaComic10.jpg','NbaComic11.jpg','NbaComic12.jpg'].map((img,i) => (
               <img key={i} src={'/' + img} alt='' style={{width:'100%',borderRadius:12,boxShadow:'0 8px 24px rgba(0,0,0,0.4)',transition:'transform 0.2s'}} onMouseEnter={e=>e.target.style.transform='scale(1.05)'} onMouseLeave={e=>e.target.style.transform='scale(1)'} />
             ))}
           </div>
@@ -50,7 +50,7 @@ export default function App() {
   if (showTour) {
     return (
       <div onClick={()=>setShowTour(false)} style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.8)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:9999,overflow:'auto'}}>
-        <div onClick={e=>e.stopPropagation()} style={{background:'linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4c1d95 100%)',borderRadius:16,padding:32,maxWidth:500,maxHeight:'80vh',overflow:'auto',color:'#fff',margin:20,boxShadow:'0 20px 60px rgba(0,0,0,0.5)'}}>
+        <div onClick={e=>e.stopPropagation()} style={{background:'linear-gradient(135deg, rgba(30,27,75,0.9) 0%, rgba(49,46,129,0.9) 50%, rgba(76,29,149,0.9) 100%), url(/NbaComic4.jpg) center/cover',borderRadius:16,padding:32,maxWidth:500,maxHeight:'80vh',overflow:'auto',color:'#fff',margin:20,boxShadow:'0 20px 60px rgba(0,0,0,0.5)'}}>
           <h2>Quick Tour</h2>
           <ol style={{lineHeight:2}}>
             <li><strong>Sidebar:</strong> Switch between NBA/NFL and views (Daily Board, Player, Teams, Notes, Kalshi, Cheatsheet, EV, Learn).</li>
@@ -678,6 +678,11 @@ function BoardPage({ sport: sportProp, initialTeam }) {
           </div>
         </div>
       )}
+      <div style={{display:'flex',gap:8,marginBottom:8,overflow:'hidden',borderRadius:8}}>
+        {['NbaComic1.webp','NbaComic5.jpg','NbaComic9.jpg'].map((img,i) => (
+          <img key={i} src={'/' + img} alt='' style={{height:60,objectFit:'cover',borderRadius:8,flex:1}} />
+        ))}
+      </div>
       {data && (
         <div className="panel">
           <div className="muted">{data.count} props</div>
@@ -1190,6 +1195,11 @@ function LearnPage() {
   ];
   return (
     <div className="panel">
+      <div style={{display:'flex',gap:8,marginBottom:8,overflow:'hidden',borderRadius:8}}>
+        {['NbaComic3.jpg','NbaComic7.jpg','NbaComic11.jpg'].map((img,i) => (
+          <img key={i} src={'/' + img} alt='' style={{height:60,objectFit:'cover',borderRadius:8,flex:1}} />
+        ))}
+      </div>
       <h3>📚 Learn — Sports Betting Data Concepts</h3>
       <div className="muted" style={{marginBottom:8}}>Educational content. Not betting advice.</div>
       {sections.map((s,i) => (
@@ -1261,6 +1271,11 @@ function GamesPage({ setSport, setBoardTeamFilter, setView }) {
   );
   return (
     <div>
+      <div style={{display:'flex',gap:8,marginBottom:8,overflow:'hidden',borderRadius:8}}>
+        {['NbaComic2.webp','NbaComic6.jpg','NbaComic10.jpg'].map((img,i) => (
+          <img key={i} src={'/' + img} alt='' style={{height:60,objectFit:'cover',borderRadius:8,flex:1}} />
+        ))}
+      </div>
       <div className="panel">
         <h3>📅 Game Calendar</h3>
         <div className="row" style={{marginBottom:8}}>
