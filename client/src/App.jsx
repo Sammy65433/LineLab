@@ -527,9 +527,6 @@ function BoardPage({ sport: sportProp }) {
           <div className="grid">
             {weeklyPra.recommended.map((rp,i) => (
               <div className="card" key={i}>
-                {players.find(p=>p.id===rp.playerId)?.headshot && (
-                  <img src={players.find(p=>p.id===rp.playerId).headshot} alt="" style={{width:40,height:40,borderRadius:6,objectFit:'cover',marginRight:8,verticalAlign:'middle'}} />
-                )}
                 <div style={{fontWeight:700,display:'inline'}}>{rp.playerName} ({rp.team}) — PRA {rp.line}+{rp.opponent ? ` vs ${rp.opponent}` : ''}{rp.homeAway ? ` (${rp.homeAway})` : ''}</div>
                 <div className="muted">Avg PRA {rp.avgPra} in {rp.avgMinutes} MPG | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
                 <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
