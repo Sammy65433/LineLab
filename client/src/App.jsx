@@ -531,11 +531,12 @@ function BoardPage() {
         <div className="panel">
           <div className="muted">{data.count} props</div>
           {(() => {
-            const groups = {};
+            const bySport = {};
             for (const e of data.entries) {
-              const key = e.team || 'Unknown';
-              if (!groups[key]) groups[key] = [];
-              groups[key].push(e);
+              if (!bySport[e.sport]) bySport[e.sport] = {};
+              const team = e.team || 'Unknown';
+              if (!bySport[e.sport][team]) bySport[e.sport][team] = [];
+              bySport[e.sport][team].push(e);
             }
             return (
               <table>
@@ -546,23 +547,30 @@ function BoardPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {Object.keys(groups).sort().map(team => (
-                    <React.Fragment key={team}>
-                      <tr style={{background:'var(--panel2)'}}>
-                        <td colSpan={9} style={{fontWeight:700}}>{team}</td>
+                  {Object.keys(bySport).sort().map(sp => (
+                    <React.Fragment key={sp}>
+                      <tr style={{background:'#1e3a5f'}}>
+                        <td colSpan={9} style={{fontWeight:700,color:'#93c5fd'}}>{sp}</td>
                       </tr>
-                      {groups[team].map((e,i) => (
-                        <tr key={team+'-'+i}>
-                          <td>{e.sport}</td>
-                          <td>{e.playerName}</td>
-                          <td>{STAT_LABEL[e.stat]}</td>
-                          <td>{e.line}+</td>
-                          <td>{e.overOdds}</td>
-                          <td><HitBadge pct={e.hitRate.pct} /> ({e.hitRate.hits}/{e.hitRate.games})</td>
-                          <td>{e.prediction.projected}</td>
-                          <td>{(e.prediction.probability*100).toFixed(1)}%</td>
-                          <td className={e.edge>0?'value-pos':'value-neg'}>{e.edge !== null ? (e.edge*100).toFixed(1)+'%' : '-'}</td>
-                        </tr>
+                      {Object.keys(bySport[sp]).sort().map(team => (
+                        <React.Fragment key={sp+'-'+team}>
+                          <tr style={{background:'var(--panel2)'}}>
+                            <td colSpan={9} style={{fontWeight:700}}>{team}</td>
+                          </tr>
+                          {bySport[sp][team].map((e,i) => (
+                            <tr key={sp+'-'+team+'-'+i}>
+                              <td>{e.sport}</td>
+                              <td>{e.playerName}</td>
+                              <td>{STAT_LABEL[e.stat]}</td>
+                              <td>{e.line}+</td>
+                              <td>{e.overOdds}</td>
+                              <td><HitBadge pct={e.hitRate.pct} /> ({e.hitRate.hits}/{e.hitRate.games})</td>
+                              <td>{e.prediction.projected}</td>
+                              <td>{(e.prediction.probability*100).toFixed(1)}%</td>
+                              <td className={e.edge>0?'value-pos':'value-neg'}>{e.edge !== null ? (e.edge*100).toFixed(1)+'%' : '-'}</td>
+                            </tr>
+                          ))}
+                        </React.Fragment>
                       ))}
                     </React.Fragment>
                   ))}
