@@ -92,7 +92,7 @@ export default function App() {
         </nav>
       </aside>
       <main style={{flex:1,minWidth:0}}>
-        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage sport={sport} initialTeam={boardTeamFilter} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : view==='ev' ? <EVPage /> : view==='learn' ? <LearnPage /> : view==='games' ? <GamesPage setSport={setSport} setBoardTeamFilter={setBoardTeamFilter} setView={setView} /> : <TeamsPage sport={sport} />}
+        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage key={boardTeamFilter + sport} sport={sport} initialTeam={boardTeamFilter} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : view==='ev' ? <EVPage /> : view==='learn' ? <LearnPage /> : view==='games' ? <GamesPage setSport={setSport} setBoardTeamFilter={setBoardTeamFilter} setView={setView} /> : <TeamsPage sport={sport} />}
       </main>
     </div>
   );
