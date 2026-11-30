@@ -446,10 +446,10 @@ function BoardPage() {
             <option value="edge">Edge</option>
           </select>
           <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
-          <button onClick={() => api.recommendedPra(sport==='ALL'?'NBA':sport, 'day', 15).then(setDailyPra).catch(()=>{})}>Recommended PRA</button>
+          {sport !== 'NFL' && <button onClick={() => api.recommendedPra('NBA', 'day', 15).then(setDailyPra).catch(()=>{})}>Recommended PRA</button>}
         </div>
       </div>
-      {dailyPra && dailyPra.recommended && dailyPra.recommended.length > 0 && (
+      {sport !== 'NFL' && dailyPra && dailyPra.recommended && dailyPra.recommended.length > 0 && (
         <div className="panel">
           <h3>Recommended PRA picks for today</h3>
           <div className="grid">
