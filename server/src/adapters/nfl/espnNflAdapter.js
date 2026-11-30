@@ -1,4 +1,4 @@
-// ESPN NFL adapter (real rosters, synthetic game logs as fallback).
+// ESPN NFL adapter (real rosters + real game logs from box scores).
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const HEADERS = { Accept: 'application/json' };
 
@@ -29,7 +29,6 @@ async function getJson(url) {
   } catch { return null; }
 }
 
-// Cache team espn ids
 let teamEspnIds = null;
 async function getTeamEspnIds() {
   if (teamEspnIds) return teamEspnIds;
@@ -37,42 +36,107 @@ async function getTeamEspnIds() {
   teamEspnIds = {};
   for (const sp of data?.sports || []) for (const lg of sp.leagues || []) for (const t of lg.teams || []) {
     const tm = t.team || t;
-    const abbr = tm.abbreviation;
-    if (abbr) teamEspnIds[abbr] = tm.id;
+    if (tm.abbreviation) teamEspnIds[tm.abbreviation] = tm.id;
   }
   return teamEspnIds;
+}
+
+const cache = { players: null, logs: {} };
+
+async function loadPlayers() {
+  if (cache.players) return cache.players;
+  const ids = await getTeamEspnIds();
+  if (!ids || Object.keys(ids).length === 0) {
+    const { nflMockAdapter } = await import('./mockNflAdapter.js');
+    cache.players = await nflMockAdapter.listPlayers('');
+    return cache.players;
+  }
+  const all = [];
+  for (const t of NFL_TEAMS) {
+    const eid = ids[t.id];
+    if (!eid) continue;
+    const data = await getJson(`${SITE}/teams/${eid}/roster`);
+    const list = (data?.athletes || []).flatMap(a => a.items ? a.items : [a]);
+    for (const a of list) {
+      const pos = a.position?.abbreviation;
+      if (!['QB','RB','FB','WR','TE'].includes(pos)) continue;
+      all.push({ id: `nfl-espn-${a.id}`, name: a.fullName || a.displayName, team: t.id, position: pos });
+    }
+  }
+  cache.players = all.length ? all : null;
+  if (!cache.players) {
+    const { nflMockAdapter } = await import('./mockNflAdapter.js');
+    cache.players = await nflMockAdapter.listPlayers('');
+  }
+  return cache.players;
+}
+
+async function loadLogsForTeam(teamId, espnId) {
+  if (cache.logs[teamId]) return cache.logs[teamId];
+  const sched = await getJson(`${SITE}/teams/${espnId}/schedule?seasontype=2`);
+  const events = (sched?.events || []).filter(ev => {
+    const completed = ev.competitions?.[0]?.status?.type?.completed ?? ev.status?.type?.completed;
+    return completed !== false && new Date(ev.date).getTime() < Date.now();
+  }).sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0, 15);
+  
+  const logsByPlayer = {};
+  for (const ev of events) {
+    const summary = await getJson(`${SITE}/summary?event=${ev.id}`);
+    if (!summary?.boxscore?.players?.length) continue;
+    const date = ev.date?.slice(0,10);
+    const comps = ev.competitions?.[0]?.competitors || [];
+    const home = comps.find(c => c.homeAway === 'home');
+    const away = comps.find(c => c.homeAway === 'away');
+    for (const tb of summary.boxscore.players) {
+      const isHome = String(tb.team?.id) === String(home?.team?.id);
+      const opp = (isHome ? away : home)?.team?.abbreviation;
+      const homeAway = isHome ? 'home' : 'away';
+      for (const cat of tb.statistics || []) {
+        const kind = cat.name;
+        if (kind !== 'passing' && kind !== 'rushing' && kind !== 'receiving') continue;
+        const keys = cat.keys || [];
+        const idx = (k) => keys.indexOf(k);
+        const spec = kind === 'passing'
+          ? { a: idx('completions/passingAttempts'), y: idx('passingYards'), td: idx('passingTouchdowns') }
+          : kind === 'rushing'
+            ? { a: idx('rushingAttempts'), y: idx('rushingYards'), td: idx('rushingTouchdowns') }
+            : { a: idx('receptions'), y: idx('receivingYards'), td: idx('receivingTouchdowns'), tg: idx('receivingTargets') };
+        if (spec.a < 0 || spec.y < 0) continue;
+        for (const ath of cat.athletes || []) {
+          const aid = ath.athlete?.id;
+          if (!aid) continue;
+          const st = ath.stats || [];
+          const pid = `nfl-espn-${aid}`;
+          const rec = (logsByPlayer[pid] ??= []).find ? null : null;
+          if (!logsByPlayer[pid]) logsByPlayer[pid] = [];
+          const existing = logsByPlayer[pid].find(g => g.gameId === `espn-nfl-${ev.id}`);
+          const r = existing || { gameId: `espn-nfl-${ev.id}`, date, opponent: opp, homeAway, snaps: 0, passYards: 0, rushYards: 0, recYards: 0, passRushYards: 0, passTD: 0, rushTD: 0, recTD: 0, targets: 0, dnp: false };
+          if (!existing) logsByPlayer[pid].push(r);
+          const att = (v) => { const p = String(v ?? '').split('/'); return p.length > 1 ? (parseInt(p[1], 10) || 0) : (parseInt(v, 10) || 0); };
+          if (kind === 'passing') { r.passAtt = att(st[spec.a]); r.passYards = parseInt(st[spec.y], 10) || 0; r.passTD = parseInt(st[spec.td], 10) || 0; }
+          else if (kind === 'rushing') { r.rushAtt = parseInt(st[spec.a], 10) || 0; r.rushYards = parseInt(st[spec.y], 10) || 0; r.rushTD = parseInt(st[spec.td], 10) || 0; }
+          else { r.receptions = parseInt(st[spec.a], 10) || 0; r.recYards = parseInt(st[spec.y], 10) || 0; r.recTD = parseInt(st[spec.td], 10) || 0; r.targets = spec.tg >= 0 ? (parseInt(st[spec.tg], 10) || 0) : r.receptions; }
+          r.passRushYards = r.passYards + r.rushYards;
+          r.snaps = r.snaps || 40;
+          r.dnp = false;
+        }
+      }
+    }
+  }
+  for (const pid of Object.keys(logsByPlayer)) logsByPlayer[pid].sort((a, b) => b.date.localeCompare(a.date));
+  cache.logs[teamId] = logsByPlayer;
+  return logsByPlayer;
 }
 
 export const espnNflAdapter = {
   sport: 'NFL',
   async getTeams() { return NFL_TEAMS; },
   async listPlayers(query = '') {
-    if (this._players) {
-      const q = (query||'').toLowerCase();
-      return q ? this._players.filter(p => p.name.toLowerCase().includes(q) || p.team.toLowerCase().includes(q)) : this._players;
-    }
-    const ids = await getTeamEspnIds();
-    if (!ids || Object.keys(ids).length === 0) {
+    const all = await loadPlayers();
+    if (!all || all.length === 0) {
       const { nflMockAdapter } = await import('./mockNflAdapter.js');
       return nflMockAdapter.listPlayers(query);
     }
-    const all = [];
-    for (const t of NFL_TEAMS) {
-      const eid = ids[t.id];
-      if (!eid) continue;
-      const data = await getJson(`${SITE}/teams/${eid}/roster`);
-      const list = (data?.athletes || []).flatMap(a => a.items ? a.items : [a]);
-      for (const a of list) {
-        const pos = a.position?.abbreviation;
-        if (!['QB','RB','FB','WR','TE'].includes(pos)) continue;
-        all.push({ id: `nfl-espn-${a.id}`, name: a.fullName || a.displayName, team: t.id, position: pos });
-      }
-    }
-    if (all.length === 0) {
-      const { nflMockAdapter } = await import('./mockNflAdapter.js');
-      return nflMockAdapter.listPlayers(query);
-    }
-    this._players = all;
     const q = (query||'').toLowerCase();
     return q ? all.filter(p => p.name.toLowerCase().includes(q) || p.team.toLowerCase().includes(q)) : all;
   },
@@ -81,11 +145,26 @@ export const espnNflAdapter = {
     return all.find(p => p.id === id) || null;
   },
   async getGameLogs(playerId) {
-    // Use mock logs (synthetic) since ESPN NFL box scores are complex
-    const { nflMockAdapter, generateLogs } = await import('./mockNflAdapter.js');
     const players = await this.listPlayers('');
     const p = players.find(x => x.id === playerId);
-    if (!p) return nflMockAdapter.getGameLogs(playerId);
+    if (!p) {
+      const { nflMockAdapter } = await import('./mockNflAdapter.js');
+      return nflMockAdapter.getGameLogs(playerId);
+    }
+    const ids = await getTeamEspnIds();
+    const eid = ids[p.team];
+    if (!eid) {
+      const { nflMockAdapter, generateLogs } = await import('./mockNflAdapter.js');
+      const baseMap = { QB:{pass:230,rush:15,snaps:62}, RB:{rush:70,rec:25,snaps:48}, WR:{rec:70,snaps:55}, TE:{rec:50,snaps:50}, FB:{rush:20,rec:10,snaps:20} };
+      const base = baseMap[p.position] || baseMap.WR;
+      const type = p.position === 'QB' ? 'QB' : (p.position === 'RB' || p.position === 'FB' ? 'RB' : 'WR');
+      const pseudo = { id: playerId, name: p.name, team: p.team, position: p.position, type, base };
+      return generateLogs(pseudo);
+    }
+    const teamLogs = await loadLogsForTeam(p.team, eid);
+    if (teamLogs[playerId] && teamLogs[playerId].length) return teamLogs[playerId];
+    // fallback to synthetic
+    const { nflMockAdapter, generateLogs } = await import('./mockNflAdapter.js');
     const baseMap = { QB:{pass:230,rush:15,snaps:62}, RB:{rush:70,rec:25,snaps:48}, WR:{rec:70,snaps:55}, TE:{rec:50,snaps:50}, FB:{rush:20,rec:10,snaps:20} };
     const base = baseMap[p.position] || baseMap.WR;
     const type = p.position === 'QB' ? 'QB' : (p.position === 'RB' || p.position === 'FB' ? 'RB' : 'WR');
