@@ -928,7 +928,13 @@ function KalshiPage() {
         </table>
       )}
       {data && data.error && <div className="warn">{data.error}</div>}
-      <div className="warn" style={{marginTop:8}}>Kalshi prices are market-implied probabilities. Estimated, not guaranteed.</div>
+      <div className="panel" style={{fontSize:12,marginTop:8}}>
+        <h4>💡 How to read Kalshi</h4>
+        <div><strong>Yes Bid/Ask/Last</strong> are prices from 0.00 to 1.00 (like 0 to 100%). They represent the market's guess of how likely the event is. 0.57 = 57% chance the team wins.</div>
+        <div style={{marginTop:4}}><strong>Bid</strong> = price you can sell at (what buyers offer). <strong>Ask</strong> = price you can buy at (what sellers want). <strong>Last</strong> = last trade price.</div>
+        <div style={{marginTop:4}}>Kalshi is a prediction market — people bet real money on yes/no outcomes. Higher price = more people think it will happen.</div>
+        <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed — market prices change constantly.</div>
+      </div>
     </div>
   );
 }
