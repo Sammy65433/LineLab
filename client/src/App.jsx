@@ -30,11 +30,16 @@ export default function App() {
   useEffect(() => { fetch('/api/source').then(r=>r.json()).then(d=>setSource(d.nba || 'unknown')).catch(()=>{}); }, []);
   if (showWelcome) {
     return (
-      <div style={{position:'fixed',inset:0,background:'radial-gradient(ellipse at center, #1e1b4b 0%, #0b1020 100%)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:9999}}>
-        <div style={{textAlign:'center',maxWidth:600,padding:40}}>
-          <h1 style={{fontSize:48,background:'linear-gradient(90deg,#22d3ee,#8b5cf6,#ec4899)',WebkitBackgroundClip:'text',backgroundClip:'text',color:'transparent',marginBottom:16}}>LineLab</h1>
+      <div style={{position:'fixed',inset:0,background:'radial-gradient(ellipse at center, #1e1b4b 0%, #0b1020 100%)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:9999,overflow:'auto'}}>
+        <div style={{textAlign:'center',maxWidth:900,padding:40}}>
+          <h1 style={{fontSize:56,background:'linear-gradient(90deg,#22d3ee,#8b5cf6,#ec4899,#f59e0b)',WebkitBackgroundClip:'text',backgroundClip:'text',color:'transparent',marginBottom:16}}>LineLab</h1>
           <p style={{color:'#a5b4fc',fontSize:18,marginBottom:24}}>AI-powered prop research for NBA & NFL. Hit rates, predictions, value flags, and daily boards — all in one place.</p>
-          <button onClick={()=>setShowWelcome(false)} style={{padding:'12px 32px',fontSize:16,borderRadius:12,border:'none',background:'linear-gradient(90deg,#6366f1,#8b5cf6)',color:'#fff',cursor:'pointer',boxShadow:'0 0 20px rgba(99,102,241,0.5)'}}>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(120px,1fr))',gap:12,marginBottom:24}}>
+            {['NbaComic1.webp','NbaComic2.webp','NbaComic3.jpg','NbaComic4.jpg','NbaComic5.jpg','NbaComic6.jpg','NbaComic7.jpg'].map((img,i) => (
+              <img key={i} src={'/' + img} alt='' style={{width:'100%',borderRadius:12,boxShadow:'0 8px 24px rgba(0,0,0,0.4)',transition:'transform 0.2s'}} onMouseEnter={e=>e.target.style.transform='scale(1.05)'} onMouseLeave={e=>e.target.style.transform='scale(1)'} />
+            ))}
+          </div>
+          <button onClick={()=>setShowWelcome(false)} style={{padding:'12px 32px',fontSize:16,borderRadius:12,border:'none',background:'linear-gradient(90deg,#6366f1,#8b5cf6,#ec4899)',color:'#fff',cursor:'pointer',boxShadow:'0 0 30px rgba(99,102,241,0.6)'}}>
             Enter LineLab
           </button>
           <div style={{marginTop:24,fontSize:12,color:'#64748b'}}>Data source: ESPN live · Estimated, not guaranteed</div>
