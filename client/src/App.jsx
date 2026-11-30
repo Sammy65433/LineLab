@@ -545,13 +545,13 @@ function BoardPage({ sport: sportProp }) {
             <div className="card">
               <div style={{fontWeight:700,color:'#22c55e'}}>🔥 Hot (L5 vs L15)</div>
               {trending.hot.map((t,i) => (
-                <div key={i} style={{fontSize:13,marginTop:4}}>{t.playerName} ({t.team}) — {t.avg5} vs {t.avg15} ({t.delta > 0 ? '+' : ''}{t.delta})</div>
+                <div key={i} style={{fontSize:13,marginTop:4}}>{t.playerName} ({t.team}) — L5: {t.avg5} vs L6: {t.avg6} ({t.delta > 0 ? '+' : ''}{t.delta})</div>
               ))}
             </div>
             <div className="card">
               <div style={{fontWeight:700,color:'#60a5fa'}}>❄️ Cool (L5 vs L15)</div>
               {trending.cool.map((t,i) => (
-                <div key={i} style={{fontSize:13,marginTop:4}}>{t.playerName} ({t.team}) — {t.avg5} vs {t.avg15} ({t.delta > 0 ? '+' : ''}{t.delta})</div>
+                <div key={i} style={{fontSize:13,marginTop:4}}>{t.playerName} ({t.team}) — L5: {t.avg5} vs L6: {t.avg6} ({t.delta > 0 ? '+' : ''}{t.delta})</div>
               ))}
             </div>
           </div>
