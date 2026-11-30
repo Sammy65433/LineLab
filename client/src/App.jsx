@@ -76,6 +76,7 @@ export default function App() {
           <button className={view==='board'?'active':''} onClick={()=>setView('board')}>📊 Daily Board</button>
           <button className={view==='player'?'active':''} onClick={()=>setView('player')}>🏀 Player</button>
           <button className={view==='teams'?'active':''} onClick={()=>setView('teams')}>👥 Teams</button>
+          <button className={view==='notes'?'active':''} onClick={()=>setView('notes')}>📝 Notes</button>
           <button onClick={()=>setShowTour(true)}>🗺️ Tour</button>
         </nav>
       </aside>
@@ -810,7 +811,7 @@ function TeamsPage({ sport: sportProp }) {
                   <td>{p.avgPassYards}</td>
                   <td>{p.avgRushYards}</td>
                   <td>{p.avgRecYards}</td>
-                  <td>{(p.avgRushYards + p.avgRecYards).toFixed(1)}</td>
+                  <td>{((p.avgRushYards||0) + (p.avgRecYards||0)).toFixed(1)}</td>
                   <td>{p.avgPassRushYards}</td>
                   <td>{p.injury ? <span className="warn">{p.injury.status}</span> : '—'}</td>
                 </tr>
@@ -821,6 +822,48 @@ function TeamsPage({ sport: sportProp }) {
           <div className="muted" style={{marginTop:8}}>Top 6 by average minutes highlighted. Low-minute games excluded.</div>
         </div>
       )}
+    </div>
+  );
+}
+
+function NotesPage() {
+  const [notes, setNotes] = useState([]);
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [loading, setLoading] = useState(false);
+  const load = async () => {
+    setLoading(true);
+    try {
+      const r = await fetch('/api/notes');
+      const d = await r.json();
+      setNotes(d.notes || []);
+    } catch {}
+    finally { setLoading(false); }
+  };
+  useEffect(() => { load(); }, []);
+  const create = async () => {
+    if (!title.trim()) return;
+    await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, content }) });
+    setTitle(''); setContent('');
+    load();
+  };
+  return (
+    <div className="panel">
+      <h3>📝 Notes (kashi.io)</h3>
+      <div className="row" style={{marginBottom:8}}>
+        <input placeholder="Title" value={title} onChange={e=>setTitle(e.target.value)} />
+        <input placeholder="Content" value={content} onChange={e=>setContent(e.target.value)} style={{flex:1}} />
+        <button onClick={create}>Add</button>
+        <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
+      </div>
+      <div className="grid">
+        {notes.map((n,i) => (
+          <div className="card" key={i}>
+            <div style={{fontWeight:700}}>{n.title}</div>
+            <div className="muted" style={{fontSize:12}}>{n.content}</div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

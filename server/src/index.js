@@ -638,6 +638,27 @@ const appHandler = async (req, res) => {
       return;
     }
 
+    // Kashi notes proxy
+    if (path === '/api/notes' && req.method === 'GET') {
+      const key = process.env.KASHI_API_KEY || config.kashiApiKey;
+      try {
+        const r = await fetch('https://www.kashi.io/api/notes.php', { headers: { 'X-API-Key': key } });
+        const data = await r.json();
+        send(res, r.status, data);
+      } catch (e) { send(res, 500, { error: String(e) }); }
+      return;
+    }
+    if (path === '/api/notes' && req.method === 'POST') {
+      const body = await parseBody(req);
+      const key = process.env.KASHI_API_KEY || config.kashiApiKey;
+      try {
+        const r = await fetch('https://www.kashi.io/api/notes.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-API-Key': key }, body: JSON.stringify(body) });
+        const data = await r.json();
+        send(res, r.status, data);
+      } catch (e) { send(res, 500, { error: String(e) }); }
+      return;
+    }
+
     // teams
     if (path === '/api/teams') {
       const sport = (q.sport || 'NBA').toUpperCase();
