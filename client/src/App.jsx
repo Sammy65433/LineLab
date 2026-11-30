@@ -434,8 +434,9 @@ function statValueSafe(g, stat) {
   return 0;
 }
 
-function BoardPage() {
-  const [sport, setSport] = useState('NBA');
+function BoardPage({ sport: sportProp }) {
+  const [sport, setSport] = useState(sportProp || 'NBA');
+  useEffect(() => { setSport(sportProp || 'NBA'); }, [sportProp]);
   const [stat, setStat] = useState('');
   const [minHitRate, setMinHitRate] = useState(0);
   const [window, setWindow] = useState(10);
