@@ -661,8 +661,8 @@ function TeamsPage({ sport: sportProp }) {
             )}
             {teamRank && (
               <>
-                <div className="card"><div className="muted">Offensive rank</div><div style={{fontWeight:700}}>#{teamRank.offensiveRank} ({teamRank.offAvg})</div></div>
-                <div className="card"><div className="muted">Defensive rank</div><div style={{fontWeight:700}}>#{teamRank.defensiveRank} ({teamRank.defAvgAllowed} allowed)</div></div>
+                <div className="card"><div className="muted">Offensive rank</div><div style={{fontWeight:700}}>#{teamRank.offensiveRank}{sport==='NBA' ? ` (${teamRank.offAvg})` : ` (${teamRank.pointsFor} PF)`}</div></div>
+                <div className="card"><div className="muted">Defensive rank</div><div style={{fontWeight:700}}>#{teamRank.defensiveRank}{sport==='NBA' ? ` (${teamRank.defAvgAllowed} allowed)` : ` (${teamRank.pointsAgainst} PA)`}</div></div>
               </>
             )}
           </div>
@@ -703,7 +703,7 @@ function TeamsPage({ sport: sportProp }) {
           ) : (
           <table>
             <thead>
-              <tr><th>#</th><th>Player</th><th>Pos</th><th>Games</th><th>Snaps</th><th>PassYds</th><th>RushYds</th><th>RecYds</th><th>Pass+Rush</th><th>Injury</th></tr>
+              <tr><th>#</th><th>Player</th><th>Pos</th><th>Games</th><th>Snaps</th><th>PassYds</th><th>RushYds</th><th>RecYds</th><th>Rush+Rec</th><th>Pass+Rush</th><th>Injury</th></tr>
             </thead>
             <tbody>
               {data.players.map((p,i) => (
@@ -716,6 +716,7 @@ function TeamsPage({ sport: sportProp }) {
                   <td>{p.avgPassYards}</td>
                   <td>{p.avgRushYards}</td>
                   <td>{p.avgRecYards}</td>
+                  <td>{(p.avgRushYards + p.avgRecYards).toFixed(1)}</td>
                   <td>{p.avgPassRushYards}</td>
                   <td>{p.injury ? <span className="warn">{p.injury.status}</span> : '—'}</td>
                 </tr>
