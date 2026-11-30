@@ -612,13 +612,13 @@ function BoardPage({ sport: sportProp, initialTeam }) {
             <div className="card">
               <div style={{fontWeight:700,color:'#22c55e'}}>🔥 Hot</div>
               {(tr.hot||[]).map((t,i) => (
-                <div key={i} style={{fontSize:13,marginTop:4}}>{t.playerName} ({t.team}) — L5: {t.avg5} vs L15: {t.avg15} ({t.delta > 0 ? '+' : ''}{t.delta})</div>
+                <div key={i} style={{fontSize:13,marginTop:4}}>{t.playerName} ({t.team}) — L5: {t.avg5} vs L15: {t.avg15} (<span style={{color:'#22c55e',fontWeight:700}}>{t.delta > 0 ? '+' : ''}{t.delta}</span>)</div>
               ))}
             </div>
             <div className="card">
               <div style={{fontWeight:700,color:'#60a5fa'}}>❄️ Cool</div>
               {(tr.cool||[]).map((t,i) => (
-                <div key={i} style={{fontSize:13,marginTop:4}}>{t.playerName} ({t.team}) — L5: {t.avg5} vs L15: {t.avg15} ({t.delta > 0 ? '+' : ''}{t.delta})</div>
+                <div key={i} style={{fontSize:13,marginTop:4}}>{t.playerName} ({t.team}) — L5: {t.avg5} vs L15: {t.avg15} (<span style={{color:'#ef4444',fontWeight:700}}>{t.delta > 0 ? '+' : ''}{t.delta}</span>)</div>
               ))}
             </div>
           </div>
