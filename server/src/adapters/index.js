@@ -27,7 +27,6 @@ export async function oddsAdapter(sport, date) {
       if (r.length) return r.map(p => ({ ...p, source: name }));
     } catch (e) { console.error(`odds provider ${name} failed:`, e.message); }
   }
-  // fallback to mock odds so the board is never empty
-  const r = await (await import('./odds/mockOddsAdapter.js')).mockOddsAdapter.getProps(sport, date);
-  return (r || []).map(p => ({ ...p, source: 'mock (demo)' }));
+  // No mock fallback — real sportsbook data only.
+  return [];
 }

@@ -268,6 +268,8 @@ const appHandler = async (req, res) => {
         for (const prop of props) {
           const pid = logsByPlayer[prop.playerId] ? prop.playerId : idByName[norm(prop.playerName)];
           const logs = logsByPlayer[pid] || [];
+          const playerObj = players.find(p => p.id === pid);
+          if (prop.team == null && playerObj) prop.team = playerObj.team;
           if (!logs || !logs.length) continue;
           const marketToStat = { points:'points', rebounds:'rebounds', assists:'assists', pra:'pra', passYards:'passYards', rushYards:'rushYards', recYards:'recYards', passRushYards:'passRushYards' };
           const statKey = marketToStat[prop.market] || (stat || prop.market);

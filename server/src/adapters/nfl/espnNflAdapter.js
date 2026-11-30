@@ -177,7 +177,7 @@ export const espnNflAdapter = {
     return all.find(p => p.id === id) || null;
   },
   async getGameLogs(playerId) {
-    const logs = await loadLogs();
+    const logs = await loadRealLogs();
     return logs[playerId] || [];
   },
   async getSchedule(date) {
@@ -229,5 +229,5 @@ export const espnNflAdapter = {
   },
   getDefenseStrength() { return {}; },
   getStatus() { return { source: 'ESPN live (NFL)', teams: NFL_TEAMS.length }; },
-  async warm() { await loadPlayers(); await loadLogs(); return this.getStatus(); },
+  async warm() { await loadPlayers(); await loadRealLogs(); return this.getStatus(); },
 };

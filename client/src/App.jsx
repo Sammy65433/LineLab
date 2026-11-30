@@ -119,7 +119,7 @@ function PlayerPage({ sport: sportProp }) {
 
   const stats = sport === 'NBA' ? NBA_STATS : NFL_STATS;
 
-  useEffect(() => { setStat(stats[0]); setMinMinutes(sport==='NBA'?15:10); setLines(DEFAULT_LINES[stats[0]] || [15,20,25,30]); }, [sport]);
+  useEffect(() => { setStat(stats[0]); setMinMinutes(sport==='NBA'?15:10); setLines(DEFAULT_LINES[stats[0]] || [15,20,25,30]); setSelectedLine((DEFAULT_LINES[stats[0]] || [15,20,25,30])[0]); }, [sport]);
   useEffect(() => {
     api.players(sport, query).then(d => setPlayers(d.players)).catch(()=>{});
   }, [sport, query]);
@@ -403,6 +403,8 @@ function PlayerPage({ sport: sportProp }) {
           <div className="panel">
             <h3>Prediction — {STAT_LABEL[stat]} {selectedLine ?? lines[0]}+</h3>
             <div className="row" style={{marginBottom:8}}>
+              <label>Line</label>
+              <input type="number" value={selectedLine ?? lines[0]} onChange={e=>setSelectedLine(Number(e.target.value))} style={{width:70}} />
               <label>Home/Away</label>
               <select value={homeAway} onChange={e=>setHomeAway(e.target.value)}>
                 <option value="home">Home</option>
