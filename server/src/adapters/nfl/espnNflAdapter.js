@@ -41,7 +41,8 @@ async function getTeamEspnIds() {
   return teamEspnIds;
 }
 
-const cache = { players: null, logs: {} };
+const cache = { players: null, logs: null, logsAt: 0 };
+const LOG_TTL = 30 * 60e3;
 
 async function loadPlayers() {
   if (cache.players) return cache.players;
@@ -71,19 +72,43 @@ async function loadPlayers() {
   return cache.players;
 }
 
-async function loadLogsForTeam(teamId, espnId) {
-  if (cache.logs[teamId]) return cache.logs[teamId];
-  const sched = await getJson(`${SITE}/teams/${espnId}/schedule?seasontype=2`);
-  const events = (sched?.events || []).filter(ev => {
-    const completed = ev.competitions?.[0]?.status?.type?.completed ?? ev.status?.type?.completed;
-    return completed !== false && new Date(ev.date).getTime() < Date.now();
-  }).sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0, 15);
-  
-  const logsByPlayer = {};
-  for (const ev of events) {
+const toInt = (v) => parseInt(v, 10) || 0;
+const attFrom = (v) => { const p = String(v ?? '').split('/'); return p.length > 1 ? (parseInt(p[1], 10) || 0) : (parseInt(v, 10) || 0); };
+
+async function loadLogs() {
+  if (cache.logs && Date.now() - cache.logsAt < LOG_TTL) return cache.logs;
+  const ids = await getTeamEspnIds();
+  if (!ids || Object.keys(ids).length === 0) {
+    const { nflMockAdapter } = await import('./mockNflAdapter.js');
+    // generate mock logs for all players
+    const all = await loadPlayers();
+    const logs = {};
+    for (const p of all) logs[p.id] = await nflMockAdapter.getGameLogs(p.id);
+    cache.logs = logs; cache.logsAt = Date.now();
+    return logs;
+  }
+  const teams = NFL_TEAMS;
+  const schedules = [];
+  for (const t of teams) {
+    const eid = ids[t.id];
+    if (!eid) continue;
+    const sched = await getJson(`${SITE}/teams/${eid}/schedule?seasontype=2`);
+    if (sched?.events) schedules.push({ team: t.id, events: sched.events });
+  }
+  const events = new Map();
+  const now = Date.now();
+  for (const s of schedules) {
+    const done = (s.events || [])
+      .filter(ev => (ev.competitions?.[0]?.status?.type?.completed ?? ev.status?.type?.completed) !== false && new Date(ev.date).getTime() < now)
+      .sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 15);
+    for (const ev of done) events.set(ev.id, { ev, team: s.team });
+  }
+  const list = [...events.values()];
+  const logs = {};
+  for (const { ev } of list) {
     const summary = await getJson(`${SITE}/summary?event=${ev.id}`);
     if (!summary?.boxscore?.players?.length) continue;
-    const date = ev.date?.slice(0,10);
+    const date = ev.date?.slice(0, 10);
     const comps = ev.competitions?.[0]?.competitors || [];
     const home = comps.find(c => c.homeAway === 'home');
     const away = comps.find(c => c.homeAway === 'away');
@@ -105,17 +130,15 @@ async function loadLogsForTeam(teamId, espnId) {
         for (const ath of cat.athletes || []) {
           const aid = ath.athlete?.id;
           if (!aid) continue;
-          const st = ath.stats || [];
           const pid = `nfl-espn-${aid}`;
-          const rec = (logsByPlayer[pid] ??= []).find ? null : null;
-          if (!logsByPlayer[pid]) logsByPlayer[pid] = [];
-          const existing = logsByPlayer[pid].find(g => g.gameId === `espn-nfl-${ev.id}`);
+          const st = ath.stats || [];
+          if (!logs[pid]) logs[pid] = [];
+          const existing = logs[pid].find(g => g.gameId === `espn-nfl-${ev.id}`);
           const r = existing || { gameId: `espn-nfl-${ev.id}`, date, opponent: opp, homeAway, snaps: 0, passYards: 0, rushYards: 0, recYards: 0, passRushYards: 0, passTD: 0, rushTD: 0, recTD: 0, targets: 0, dnp: false };
-          if (!existing) logsByPlayer[pid].push(r);
-          const att = (v) => { const p = String(v ?? '').split('/'); return p.length > 1 ? (parseInt(p[1], 10) || 0) : (parseInt(v, 10) || 0); };
-          if (kind === 'passing') { r.passAtt = att(st[spec.a]); r.passYards = parseInt(st[spec.y], 10) || 0; r.passTD = parseInt(st[spec.td], 10) || 0; }
-          else if (kind === 'rushing') { r.rushAtt = parseInt(st[spec.a], 10) || 0; r.rushYards = parseInt(st[spec.y], 10) || 0; r.rushTD = parseInt(st[spec.td], 10) || 0; }
-          else { r.receptions = parseInt(st[spec.a], 10) || 0; r.recYards = parseInt(st[spec.y], 10) || 0; r.recTD = parseInt(st[spec.td], 10) || 0; r.targets = spec.tg >= 0 ? (parseInt(st[spec.tg], 10) || 0) : r.receptions; }
+          if (!existing) logs[pid].push(r);
+          if (kind === 'passing') { r.passAtt = attFrom(st[spec.a]); r.passYards = toInt(st[spec.y]); r.passTD = toInt(st[spec.td]); }
+          else if (kind === 'rushing') { r.rushAtt = toInt(st[spec.a]); r.rushYards = toInt(st[spec.y]); r.rushTD = toInt(st[spec.td]); }
+          else { r.receptions = toInt(st[spec.a]); r.recYards = toInt(st[spec.y]); r.recTD = toInt(st[spec.td]); r.targets = spec.tg >= 0 ? toInt(st[spec.tg]) : r.receptions; }
           r.passRushYards = r.passYards + r.rushYards;
           r.snaps = r.snaps || 40;
           r.dnp = false;
@@ -123,9 +146,21 @@ async function loadLogsForTeam(teamId, espnId) {
       }
     }
   }
-  for (const pid of Object.keys(logsByPlayer)) logsByPlayer[pid].sort((a, b) => b.date.localeCompare(a.date));
-  cache.logs[teamId] = logsByPlayer;
-  return logsByPlayer;
+  for (const pid of Object.keys(logs)) logs[pid].sort((a, b) => b.date.localeCompare(a.date));
+  // fallback for players with no logs
+  const allPlayers = await loadPlayers();
+  for (const p of allPlayers) {
+    if (!logs[p.id] || logs[p.id].length === 0) {
+      const { nflMockAdapter, generateLogs } = await import('./mockNflAdapter.js');
+      const baseMap = { QB:{pass:230,rush:15,snaps:62}, RB:{rush:70,rec:25,snaps:48}, WR:{rec:70,snaps:55}, TE:{rec:50,snaps:50}, FB:{rush:20,rec:10,snaps:20} };
+      const base = baseMap[p.position] || baseMap.WR;
+      const type = p.position === 'QB' ? 'QB' : (p.position === 'RB' || p.position === 'FB' ? 'RB' : 'WR');
+      const pseudo = { id: p.id, name: p.name, team: p.team, position: p.position, type, base };
+      logs[p.id] = generateLogs(pseudo);
+    }
+  }
+  cache.logs = logs; cache.logsAt = Date.now();
+  return logs;
 }
 
 export const espnNflAdapter = {
@@ -133,43 +168,16 @@ export const espnNflAdapter = {
   async getTeams() { return NFL_TEAMS; },
   async listPlayers(query = '') {
     const all = await loadPlayers();
-    if (!all || all.length === 0) {
-      const { nflMockAdapter } = await import('./mockNflAdapter.js');
-      return nflMockAdapter.listPlayers(query);
-    }
     const q = (query||'').toLowerCase();
     return q ? all.filter(p => p.name.toLowerCase().includes(q) || p.team.toLowerCase().includes(q)) : all;
   },
   async getPlayer(id) {
-    const all = await this.listPlayers('');
+    const all = await loadPlayers();
     return all.find(p => p.id === id) || null;
   },
   async getGameLogs(playerId) {
-    const players = await this.listPlayers('');
-    const p = players.find(x => x.id === playerId);
-    if (!p) {
-      const { nflMockAdapter } = await import('./mockNflAdapter.js');
-      return nflMockAdapter.getGameLogs(playerId);
-    }
-    const ids = await getTeamEspnIds();
-    const eid = ids[p.team];
-    if (!eid) {
-      const { nflMockAdapter, generateLogs } = await import('./mockNflAdapter.js');
-      const baseMap = { QB:{pass:230,rush:15,snaps:62}, RB:{rush:70,rec:25,snaps:48}, WR:{rec:70,snaps:55}, TE:{rec:50,snaps:50}, FB:{rush:20,rec:10,snaps:20} };
-      const base = baseMap[p.position] || baseMap.WR;
-      const type = p.position === 'QB' ? 'QB' : (p.position === 'RB' || p.position === 'FB' ? 'RB' : 'WR');
-      const pseudo = { id: playerId, name: p.name, team: p.team, position: p.position, type, base };
-      return generateLogs(pseudo);
-    }
-    const teamLogs = await loadLogsForTeam(p.team, eid);
-    if (teamLogs[playerId] && teamLogs[playerId].length) return teamLogs[playerId];
-    // fallback to synthetic
-    const { nflMockAdapter, generateLogs } = await import('./mockNflAdapter.js');
-    const baseMap = { QB:{pass:230,rush:15,snaps:62}, RB:{rush:70,rec:25,snaps:48}, WR:{rec:70,snaps:55}, TE:{rec:50,snaps:50}, FB:{rush:20,rec:10,snaps:20} };
-    const base = baseMap[p.position] || baseMap.WR;
-    const type = p.position === 'QB' ? 'QB' : (p.position === 'RB' || p.position === 'FB' ? 'RB' : 'WR');
-    const pseudo = { id: playerId, name: p.name, team: p.team, position: p.position, type, base };
-    return generateLogs(pseudo);
+    const logs = await loadLogs();
+    return logs[playerId] || [];
   },
   async getSchedule(date) {
     const data = await getJson(`${SITE}/scoreboard?dates=${date.replace(/-/g, '')}`);
@@ -185,7 +193,7 @@ export const espnNflAdapter = {
     });
   },
   async getRoster(team) {
-    const all = await this.listPlayers('');
+    const all = await loadPlayers();
     return all.filter(p => p.team === team);
   },
   async getInjuries() {
@@ -205,7 +213,6 @@ export const espnNflAdapter = {
       return { byId, byName, count };
     } catch { return { byId: {}, byName: {}, count: 0 }; }
   },
-  getDefenseStrength() { return {}; },
   async getTeamStandings() {
     const data = await getJson('https://site.api.espn.com/apis/v2/sports/football/nfl/standings');
     const out = [];
@@ -214,15 +221,12 @@ export const espnNflAdapter = {
         const team = entry.team || {};
         const stats = {};
         for (const st of (entry.stats || [])) stats[st.name] = st.value;
-        out.push({
-          team: team.abbreviation,
-          wins: stats.wins ?? 0, losses: stats.losses ?? 0, ties: stats.ties ?? 0,
-          pointsFor: stats.pointsFor ?? 0, pointsAgainst: stats.pointsAgainst ?? 0,
-        });
+        out.push({ team: team.abbreviation, wins: stats.wins ?? 0, losses: stats.losses ?? 0, ties: stats.ties ?? 0, pointsFor: stats.pointsFor ?? 0, pointsAgainst: stats.pointsAgainst ?? 0 });
       }
     }
     return out.length ? out : null;
   },
+  getDefenseStrength() { return {}; },
   getStatus() { return { source: 'ESPN live (NFL)', teams: NFL_TEAMS.length }; },
-  async warm() { await this.listPlayers(''); return this.getStatus(); },
+  async warm() { await loadPlayers(); await loadLogs(); return this.getStatus(); },
 };

@@ -19,7 +19,8 @@ function HitBadge({ pct }) {
 }
 
 export default function App() {
-  const [tab, setTab] = useState('board');
+  const [sport, setSport] = useState('NBA');
+  const [view, setView] = useState('board');
   const [source, setSource] = useState('');
   useEffect(() => { fetch('/api/source').then(r=>r.json()).then(d=>setSource(d.nba || 'unknown')).catch(()=>{}); }, []);
   return (
@@ -32,21 +33,26 @@ export default function App() {
             Offline mode.
           </div>
         )}
+        <div style={{display:'flex',gap:6,marginTop:12}}>
+          <button className={sport==='NBA'?'active':''} onClick={()=>setSport('NBA')}>NBA</button>
+          <button className={sport==='NFL'?'active':''} onClick={()=>setSport('NFL')}>NFL</button>
+        </div>
         <nav style={{display:'flex',flexDirection:'column',gap:6,marginTop:12}}>
-          <button className={tab==='board'?'active':''} onClick={()=>setTab('board')}>Daily Board</button>
-          <button className={tab==='player'?'active':''} onClick={()=>setTab('player')}>Player</button>
-          <button className={tab==='teams'?'active':''} onClick={()=>setTab('teams')}>Teams</button>
+          <button className={view==='board'?'active':''} onClick={()=>setView('board')}>Daily Board</button>
+          <button className={view==='player'?'active':''} onClick={()=>setView('player')}>Player</button>
+          <button className={view==='teams'?'active':''} onClick={()=>setView('teams')}>Teams</button>
         </nav>
       </aside>
       <main style={{flex:1,minWidth:0}}>
-        {tab==='player' ? <PlayerPage /> : tab==='board' ? <BoardPage /> : <TeamsPage />}
+        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage sport={sport} /> : <TeamsPage sport={sport} />}
       </main>
     </div>
   );
 }
 
-function PlayerPage() {
-  const [sport, setSport] = useState('NBA');
+function PlayerPage({ sport: sportProp }) {
+  const [sport, setSport] = useState(sportProp || 'NBA');
+  useEffect(() => { setSport(sportProp || 'NBA'); }, [sportProp]);
   const [query, setQuery] = useState('');
   const [players, setPlayers] = useState([]);
   const [playerId, setPlayerId] = useState('');
@@ -424,12 +430,7 @@ function BoardPage() {
         <div className="row">
           <label>Date</label>
           <input type="date" value={date} onChange={e=>setDate(e.target.value)} />
-          <label>Sport</label>
-          <select value={sport} onChange={e=>setSport(e.target.value)}>
-            <option value="ALL">All</option>
-            <option value="NBA">NBA</option>
-            <option value="NFL">NFL</option>
-          </select>
+          <span className="muted" style={{fontWeight:700}}>{sport}</span>
           <label>Stat</label>
           <select value={stat} onChange={e=>{setStat(e.target.value); setLines(DEFAULT_LINES[e.target.value] || lines);}}>
             <option value="">Any</option>
@@ -588,8 +589,9 @@ function BoardPage() {
   );
 }
 
-function TeamsPage() {
-  const [sport, setSport] = useState('NBA');
+function TeamsPage({ sport: sportProp }) {
+  const [sport, setSport] = useState(sportProp || 'NBA');
+  useEffect(() => { setSport(sportProp || 'NBA'); }, [sportProp]);
   const [teams, setTeams] = useState([]);
   const [team, setTeam] = useState('');
   const [stat, setStat] = useState('pra');
