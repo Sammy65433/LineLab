@@ -688,7 +688,7 @@ function BoardPage({ sport: sportProp }) {
               <table>
                 <thead>
                   <tr>
-                    <th>Sport</th><th>Player</th><th>Stat</th><th>Line</th><th>Odds</th>
+                    <th>Sport</th><th>Player</th><th>Stat</th><th>Line</th><th>Odds</th><th>Opp</th>
                     <th>Hit rate</th><th>Proj</th><th>Prob</th><th>Edge</th><th>EV ($100)</th><th>Book</th>
                   </tr>
                 </thead>
@@ -696,12 +696,12 @@ function BoardPage({ sport: sportProp }) {
                   {Object.keys(bySport).sort().map(sp => (
                     <React.Fragment key={sp}>
                       <tr style={{background:'#1e3a5f'}}>
-                        <td colSpan={10} style={{fontWeight:700,color:'#93c5fd'}}>{sp}</td>
+                        <td colSpan={11} style={{fontWeight:700,color:'#93c5fd'}}>{sp}</td>
                       </tr>
                       {Object.keys(bySport[sp]).sort().map(team => (
                         <React.Fragment key={sp+'-'+team}>
                           <tr style={{background:'var(--panel2)'}}>
-                            <td colSpan={10} style={{fontWeight:700}}>{team}</td>
+                            <td colSpan={11} style={{fontWeight:700}}>{team}</td>
                           </tr>
                           {bySport[sp][team].map((e,i) => (
                             <tr key={sp+'-'+team+'-'+i}>
@@ -710,6 +710,7 @@ function BoardPage({ sport: sportProp }) {
                               <td>{STAT_LABEL[e.stat]}</td>
                               <td>{e.line}+</td>
                               <td>{e.overOdds}</td>
+                              <td style={{fontSize:11}}>{e.opponent || '-'}</td>
                               <td><HitBadge pct={e.hitRate.pct} /> ({e.hitRate.hits}/{e.hitRate.games})</td>
                               <td>{e.prediction.projected}</td>
                               <td>{(e.prediction.probability*100).toFixed(1)}%</td>
