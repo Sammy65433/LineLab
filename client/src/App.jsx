@@ -78,11 +78,12 @@ export default function App() {
           <button className={view==='teams'?'active':''} onClick={()=>setView('teams')}>👥 Teams</button>
           <button className={view==='notes'?'active':''} onClick={()=>setView('notes')}>📝 Notes</button>
           <button className={view==='kalshi'?'active':''} onClick={()=>setView('kalshi')}>📈 Kalshi</button>
+          <button className={view==='cheatsheet'?'active':''} onClick={()=>setView('cheatsheet')}>📋 Cheatsheet</button>
           <button onClick={()=>setShowTour(true)}>🗺️ Tour</button>
         </nav>
       </aside>
       <main style={{flex:1,minWidth:0}}>
-        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage sport={sport} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : <TeamsPage sport={sport} />}
+        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage sport={sport} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : <TeamsPage sport={sport} />}
       </main>
     </div>
   );
@@ -926,6 +927,57 @@ function KalshiPage() {
       )}
       {data && data.error && <div className="warn">{data.error}</div>}
       <div className="warn" style={{marginTop:8}}>Kalshi prices are market-implied probabilities. Estimated, not guaranteed.</div>
+    </div>
+  );
+}
+
+
+function CheatsheetPage({ sport }) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [minGames, setMinGames] = useState(5);
+  const load = async () => {
+    setLoading(true);
+    try {
+      const sp = sport === 'ALL' ? 'NBA' : sport;
+      const d = await (await fetch('/api/board?sport=' + sp + '&window=10&sort=hitRate')).json();
+      const perfect = (d.entries||[]).filter(e => e.hitRate && e.hitRate.pct === 1 && e.hitRate.games >= minGames);
+      setData({ ...d, perfect });
+    } catch (e) { setData({ error: String(e) }); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { load(); }, [sport, minGames]);
+  return (
+    <div className="panel">
+      <h3>📋 Cheatsheet — Props hitting 100% of games</h3>
+      <div className="row" style={{marginBottom:8}}>
+        <label>Min games</label>
+        <input type="number" value={minGames} onChange={e=>setMinGames(Number(e.target.value))} style={{width:60}} />
+        <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
+      </div>
+      {data && data.perfect && data.perfect.length === 0 && <div className="muted">No 100% hit-rate props found with {minGames}+ games.</div>}
+      {data && data.perfect && data.perfect.length > 0 && (
+        <table>
+          <thead><tr><th>Player</th><th>Team</th><th>Stat</th><th>Line</th><th>Hit rate</th><th>Games</th><th>Proj</th><th>Odds</th><th>Book</th></tr></thead>
+          <tbody>
+            {data.perfect.map((e,i) => (
+              <tr key={i}>
+                <td style={{fontWeight:700}}>{e.playerName}</td>
+                <td>{e.team}</td>
+                <td>{STAT_LABEL[e.stat]}</td>
+                <td>{e.line}+</td>
+                <td><HitBadge pct={e.hitRate.pct} /> ({e.hitRate.hits}/{e.hitRate.games})</td>
+                <td>{e.hitRate.games}</td>
+                <td>{e.prediction.projected}</td>
+                <td>{e.overOdds}</td>
+                <td style={{fontSize:11}}>{e.book}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {data && data.error && <div className="warn">{data.error}</div>}
+      <div className="warn" style={{marginTop:8}}>Estimated, not guaranteed — 100% hit rate is historical, not a guarantee.</div>
     </div>
   );
 }
