@@ -1,14 +1,15 @@
 export const STAT_FIELDS = {
   NBA: { points:'points', rebounds:'rebounds', assists:'assists', pra:'pra' },
-  NFL: { passYards:'passYards', rushYards:'rushYards', recYards:'recYards', passRushYards:'passRushYards' },
+  NFL: { passYards:'passYards', rushYards:'rushYards', recYards:'recYards', passRushYards:'passRushYards', anytimeTD:'anytimeTD' },
 };
 
 export function statValue(game, stat) {
   const direct = {
     points:'points', rebounds:'rebounds', assists:'assists', pra:'pra',
-    passYards:'passYards', rushYards:'rushYards', recYards:'recYards', passRushYards:'passRushYards',
+    passYards:'passYards', rushYards:'rushYards', recYards:'recYards', passRushYards:'passRushYards', anytimeTD:'anytimeTD',
   };
   const key = direct[stat] || stat;
+  if (stat === 'anytimeTD') return (game?.passTD||0)+(game?.rushTD||0)+(game?.recTD||0) >= 1 ? 1 : 0;
   if (game && game[key] !== undefined && game[key] !== null) return Number(game[key]);
   const snake = String(stat).replace(/([A-Z])/g, '_$1').toLowerCase();
   if (game && game[snake] !== undefined && game[snake] !== null) return Number(game[snake]);

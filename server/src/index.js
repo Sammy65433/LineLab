@@ -500,23 +500,30 @@ const appHandler = async (req, res) => {
       const sport = 'NFL';
       const minMinutes = Number(q.minMinutes || config.minSnapsNfl);
       const players = await listPlayers(sport, '');
+      const injuredSet = new Set(['jalen hurts']); // manual exclusions
       // injury filter
       let injuries = null;
       try { const a = nflAdapter(); if (typeof a.getInjuries === 'function') injuries = await a.getInjuries(); } catch {}
-      const markets = ['passYards','rushYards','recYards','passRushYards'];
+      const markets = ['passYards','rushYards','recYards','passRushYards','anytimeTD'];
       const rows = [];
       for (const p of players.slice(0, 40)) {
+        if (injuredSet.has((p.name||'').toLowerCase())) continue;
         if (injuries) { const inf = injuries.byId?.[p.id] || injuries.byName?.[p.name?.toLowerCase()]; if (inf && /out|ir|doubtful/i.test(inf.status)) continue; }
         const logs = await getGameLogs(sport, p.id);
         const elig = eligibleGames(logs, minMinutes);
         if (elig.length < 5) continue;
         for (const stat of markets) {
-          const vals = elig.map(g => statValue(g, stat));
+          let vals;
+          if (stat === 'anytimeTD') vals = elig.map(g => (g.passTD||0)+(g.rushTD||0)+(g.recTD||0) >= 1 ? 1 : 0);
+          else vals = elig.map(g => statValue(g, stat));
           const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
-          if (avg < 10) continue;
-          const line = Math.max(5, Math.round(avg - 5));
-          const hr = hitRate(logs, stat, line, 5, minMinutes);
-          if (hr.pct < 0.6) continue;
+          if (stat === 'anytimeTD') { if (avg < 0.3) continue; }
+          else { if (avg < 10) continue; }
+          const line = stat === 'anytimeTD' ? 0.5 : Math.max(5, Math.round(avg - 5));
+          let hr;
+          if (stat === 'anytimeTD') { const tdGames = elig.filter(g => (g.passTD||0)+(g.rushTD||0)+(g.recTD||0) >= 1).length; hr = { hits: tdGames, games: elig.length, pct: tdGames/elig.length }; }
+          else hr = hitRate(logs, stat, line, 5, minMinutes);
+          if (hr.pct < 0.5) continue;
           // opponent
           let opp = null, homeAway = null;
           try {

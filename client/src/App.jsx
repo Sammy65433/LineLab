@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { api } from './api.js';
 
 const NBA_STATS = ['points','rebounds','assists','pra'];
-const NFL_STATS = ['passYards','rushYards','recYards','passRushYards'];
+const NFL_STATS = ['passYards','rushYards','recYards','passRushYards','anytimeTD'];
 
 const DEFAULT_LINES = {
   points:[15,20,25,30], rebounds:[5,8,10,12], assists:[5,8,10,12], pra:[30,35,40,45],
@@ -72,7 +72,7 @@ function PlayerPage() {
 
   const stats = sport === 'NBA' ? NBA_STATS : NFL_STATS;
 
-  useEffect(() => { setStat(stats[0]); setMinMinutes(sport==='NBA'?15:10); setLines(DEFAULT_LINES[stats[0]] || [15,20,25,30]); }, [sport]);
+  useEffect(() => { setStat(stats[0]); setMinMinutes(sport==='NBA'?15:10); setLines(DEFAULT_LINES[stats[0]] || [15,20,25,30]); setDailyPra(null); }, [sport]);
   useEffect(() => {
     api.players(sport, query).then(d => setPlayers(d.players)).catch(()=>{});
   }, [sport, query]);
@@ -449,7 +449,7 @@ function BoardPage() {
           {sport !== 'NFL' && <button onClick={() => api.recommendedPra('NBA', 'day', 15).then(setDailyPra).catch(()=>{})}>Recommended PRA</button>}
         </div>
       </div>
-      {sport !== 'NFL' && dailyPra && dailyPra.recommended && dailyPra.recommended.length > 0 && (
+      {sport !== 'NFL' && dailyPra && dailyPra.sport !== 'NFL' && dailyPra.recommended && dailyPra.recommended.length > 0 && (
         <div className="panel">
           <h3>Recommended PRA picks for today</h3>
           <div className="grid">
