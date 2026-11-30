@@ -171,6 +171,9 @@ function PlayerPage() {
               <>
                 <div className="card"><div className="muted">Team off rank</div><div style={{fontWeight:700}}>#{teamRank.offensiveRank}</div></div>
                 <div className="card"><div className="muted">Team def rank</div><div style={{fontWeight:700}}>#{teamRank.defensiveRank}</div></div>
+                {sport === 'NFL' && teamRank.wins !== undefined && (
+                  <div className="card"><div className="muted">Record</div><div style={{fontWeight:700}}>{teamRank.wins}-{teamRank.losses}</div></div>
+                )}
               </>
             )}
             {oppRank && (
@@ -657,6 +660,13 @@ function TeamsPage() {
       {data && (
         <div className="panel">
           <h3>Top players by minutes — {data.team} ({STAT_LABEL[data.stat]})</h3>
+          {sport === 'NFL' && teamRank && (
+            <div className="row" style={{marginBottom:8}}>
+              <div className="card"><div className="muted">Record</div><div style={{fontWeight:700}}>{teamRank.wins}-{teamRank.losses}</div></div>
+              <div className="card"><div className="muted">Points For</div><div style={{fontWeight:700}}>{teamRank.pointsFor}</div></div>
+              <div className="card"><div className="muted">Points Against</div><div style={{fontWeight:700}}>{teamRank.pointsAgainst}</div></div>
+            </div>
+          )}
           {sport === 'NBA' ? (
           <table>
             <thead>

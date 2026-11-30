@@ -374,6 +374,24 @@ const appHandler = async (req, res) => {
     const mRanks = path.match(/^\/api\/teams\/(NBA|NFL)\/ranks$/);
     if (mRanks) {
       const sport = mRanks[1];
+      if (sport === 'NFL') {
+        const a = nflAdapter();
+        const standings = (typeof a.getTeamStandings === 'function') ? await a.getTeamStandings() : null;
+        if (standings && standings.length) {
+          const teams = standings.map(t => ({
+            team: t.team, wins: t.wins, losses: t.losses, ties: t.ties,
+            pointsFor: t.pointsFor, pointsAgainst: t.pointsAgainst,
+            offensiveRank: null, defensiveRank: null,
+          }));
+          // rank by points for (offense) and points against (defense)
+          const offSorted = [...teams].sort((a,b) => b.pointsFor - a.pointsFor);
+          const defSorted = [...teams].sort((a,b) => a.pointsAgainst - b.pointsAgainst);
+          offSorted.forEach((t,i) => { const x = teams.find(y=>y.team===t.team); if(x) x.offensiveRank = i+1; });
+          defSorted.forEach((t,i) => { const x = teams.find(y=>y.team===t.team); if(x) x.defensiveRank = i+1; });
+          send(res, 200, { sport, basis: 'points', teams });
+          return;
+        }
+      }
       if (sport === 'NBA') {
         const r = await espnNbaAdapter.getTeamRatings();
         console.error('ROUTE ranks r:', JSON.stringify(r.teams[0]));

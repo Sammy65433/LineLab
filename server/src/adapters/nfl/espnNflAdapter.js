@@ -206,6 +206,23 @@ export const espnNflAdapter = {
     } catch { return { byId: {}, byName: {}, count: 0 }; }
   },
   getDefenseStrength() { return {}; },
+  async getTeamStandings() {
+    const data = await getJson('https://site.api.espn.com/apis/v2/sports/football/nfl/standings');
+    const out = [];
+    for (const conf of (data?.children || [])) {
+      for (const entry of (conf.standings?.entries || [])) {
+        const team = entry.team || {};
+        const stats = {};
+        for (const st of (entry.stats || [])) stats[st.name] = st.value;
+        out.push({
+          team: team.abbreviation,
+          wins: stats.wins ?? 0, losses: stats.losses ?? 0, ties: stats.ties ?? 0,
+          pointsFor: stats.pointsFor ?? 0, pointsAgainst: stats.pointsAgainst ?? 0,
+        });
+      }
+    }
+    return out.length ? out : null;
+  },
   getStatus() { return { source: 'ESPN live (NFL)', teams: NFL_TEAMS.length }; },
   async warm() { await this.listPlayers(''); return this.getStatus(); },
 };
