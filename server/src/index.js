@@ -294,7 +294,7 @@ const appHandler = async (req, res) => {
           }
           entries.push({
             sport: sp, date, gameId: prop.gameId, playerId: prop.playerId, playerName: prop.playerName,
-            team: prop.team, market: prop.market, stat: statKey, line: prop.line, overOdds: prop.overOdds, book: prop.book || prop.source || 'sportsbook', headshot: (playerObj && playerObj.headshot) || null,
+            team: prop.team, market: prop.market, stat: statKey, line: prop.line, overOdds: prop.overOdds, book: prop.book || prop.source || 'sportsbook', headshot: (playerObj && playerObj.headshot) || null, opponent: (prop.homeTeam && prop.team && prop.homeTeam.includes(prop.team)) ? prop.awayTeam : (prop.awayTeam && prop.team && prop.awayTeam.includes(prop.team)) ? prop.homeTeam : (prop.homeTeam !== prop.team ? prop.homeTeam : prop.awayTeam),
             generated: prop.generated || false,
             hitRate: hr, window: `L${window}`,
             prediction: pred, edge, impliedProb: imp, ev, evRoi,
@@ -359,6 +359,8 @@ const appHandler = async (req, res) => {
         const avgRush = elig.reduce((a,g)=>a+statValue(g,'rushYards'),0)/elig.length;
         const avgRec = elig.reduce((a,g)=>a+statValue(g,'recYards'),0)/elig.length;
         const avgPR = elig.reduce((a,g)=>a+statValue(g,'passRushYards'),0)/elig.length;
+        const qbrVals = elig.map(g=>g.qbr).filter(v=>v!=null);
+        const avgQbr = qbrVals.length ? qbrVals.reduce((a,b)=>a+b,0)/qbrVals.length : null;
         const avgStat = elig.reduce((a,g)=>a+statValue(g,stat),0)/elig.length;
         const inj = injuries ? (injuries.byId?.[p.id] || injuries.byName?.[p.name?.toLowerCase()]) : null;
         rows.push({
@@ -374,6 +376,7 @@ const appHandler = async (req, res) => {
           avgRushYards: Number(avgRush.toFixed(1)),
           avgRecYards: Number(avgRec.toFixed(1)),
           avgPassRushYards: Number(avgPR.toFixed(1)),
+          avgQbr: avgQbr !== null ? Number(avgQbr.toFixed(1)) : null,
           avgStat: Number(avgStat.toFixed(1)),
         });
       }

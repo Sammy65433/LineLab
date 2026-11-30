@@ -105,6 +105,7 @@ function PlayerPage({ sport: sportProp }) {
   const [playerId, setPlayerId] = useState('');
   const [teamFilter, setTeamFilter] = useState('');
   const [playerFilter, setPlayerFilter] = useState('');
+  const [limit, setLimit] = useState(20);
   const [stat, setStat] = useState('points');
   const [minMinutes, setMinMinutes] = useState(15);
   const [teamCode, setTeamCode] = useState('');
@@ -509,6 +510,7 @@ function BoardPage({ sport: sportProp }) {
   const [stat, setStat] = useState('');
   const [teamFilter, setTeamFilter] = useState('');
   const [playerFilter, setPlayerFilter] = useState('');
+  const [limit, setLimit] = useState(20);
   const [minHitRate, setMinHitRate] = useState(0);
   const [window, setWindow] = useState(10);
   const [sort, setSort] = useState('hitRate');
@@ -671,6 +673,7 @@ function BoardPage({ sport: sportProp }) {
             const bySport = {};
             let filteredEntries = teamFilter ? data.entries.filter(e => e.team === teamFilter) : data.entries;
             if (playerFilter) filteredEntries = filteredEntries.filter(e => e.playerName === playerFilter);
+            if (limit < 9999) filteredEntries = filteredEntries.slice(0, limit);
             for (const e of filteredEntries) {
               if (!bySport[e.sport]) bySport[e.sport] = {};
               const team = e.team || 'Unknown';
@@ -846,7 +849,7 @@ function TeamsPage({ sport: sportProp }) {
           ) : (
           <table>
             <thead>
-              <tr><th>#</th><th>Player</th><th>Pos</th><th>Games</th><th>Snaps</th><th>PassYds</th><th>RushYds</th><th>RecYds</th><th>Rush+Rec</th><th>Pass+Rush</th><th>Injury</th></tr>
+              <tr><th>#</th><th>Player</th><th>Pos</th><th>Games</th><th>Snaps</th><th>PassYds</th><th>RushYds</th><th>RecYds</th><th>Rush+Rec</th><th>Pass+Rush</th><th>QBR</th><th>Injury</th></tr>
             </thead>
             <tbody>
               {data.players.map((p,i) => (
@@ -861,6 +864,7 @@ function TeamsPage({ sport: sportProp }) {
                   <td>{p.avgRecYards}</td>
                   <td>{((p.avgRushYards||0) + (p.avgRecYards||0)).toFixed(1)}</td>
                   <td>{p.avgPassRushYards}</td>
+                  <td>{p.avgQbr !== null && p.avgQbr !== undefined ? p.avgQbr : '-'}</td>
                   <td>{p.injury ? <span className="warn">{p.injury.status}</span> : '—'}</td>
                 </tr>
               ))}
@@ -1061,6 +1065,7 @@ function EVPage() {
   const [loading, setLoading] = useState(false);
   const [teamFilter, setTeamFilter] = useState('');
   const [playerFilter, setPlayerFilter] = useState('');
+  const [limit, setLimit] = useState(20);
   const load = async () => {
     setLoading(true);
     try {

@@ -122,7 +122,7 @@ async function loadRealLogs() {
         const keys = cat.keys || [];
         const idx = (k) => keys.indexOf(k);
         const spec = kind === 'passing'
-          ? { a: idx('completions/passingAttempts'), y: idx('passingYards'), td: idx('passingTouchdowns') }
+          ? { a: idx('completions/passingAttempts'), y: idx('passingYards'), td: idx('passingTouchdowns'), qbr: idx('QBRating'), adjQbr: idx('adjQBR') }
           : kind === 'rushing'
             ? { a: idx('rushingAttempts'), y: idx('rushingYards'), td: idx('rushingTouchdowns') }
             : { a: idx('receptions'), y: idx('receivingYards'), td: idx('receivingTouchdowns'), tg: idx('receivingTargets') };
@@ -134,9 +134,9 @@ async function loadRealLogs() {
           const st = ath.stats || [];
           if (!logs[pid]) logs[pid] = [];
           const existing = logs[pid].find(g => g.gameId === `espn-nfl-${ev.id}`);
-          const r = existing || { gameId: `espn-nfl-${ev.id}`, date, opponent: opp, homeAway, snaps: 0, passYards: 0, rushYards: 0, recYards: 0, passRushYards: 0, passTD: 0, rushTD: 0, recTD: 0, targets: 0, dnp: false };
+          const r = existing || { gameId: `espn-nfl-${ev.id}`, date, opponent: opp, homeAway, snaps: 0, passYards: 0, rushYards: 0, recYards: 0, passRushYards: 0, passTD: 0, rushTD: 0, recTD: 0, targets: 0, dnp: false, qbr: null, adjQbr: null };
           if (!existing) logs[pid].push(r);
-          if (kind === 'passing') { r.passAtt = attFrom(st[spec.a]); r.passYards = toInt(st[spec.y]); r.passTD = toInt(st[spec.td]); }
+          if (kind === 'passing') { r.passAtt = attFrom(st[spec.a]); r.passYards = toInt(st[spec.y]); r.passTD = toInt(st[spec.td]); r.qbr = spec.qbr >= 0 ? parseFloat(st[spec.qbr]) || null : null; r.adjQbr = spec.adjQbr >= 0 ? parseFloat(st[spec.adjQbr]) || null : null; }
           else if (kind === 'rushing') { r.rushAtt = toInt(st[spec.a]); r.rushYards = toInt(st[spec.y]); r.rushTD = toInt(st[spec.td]); }
           else { r.receptions = toInt(st[spec.a]); r.recYards = toInt(st[spec.y]); r.recTD = toInt(st[spec.td]); r.targets = spec.tg >= 0 ? toInt(st[spec.tg]) : r.receptions; }
           r.passRushYards = r.passYards + r.rushYards;
