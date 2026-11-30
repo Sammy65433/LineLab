@@ -1,1 +1,3 @@
 .env
+server/data/linelab.db-wal
+server/data/linelab.db-shm
