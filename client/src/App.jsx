@@ -21,6 +21,8 @@ function HitBadge({ pct }) {
 
 export default function App() {
   const [showWelcome, setShowWelcome] = useState(true);
+  const [welcomeSlide, setWelcomeSlide] = useState(0);
+  useEffect(() => { if (!showWelcome) return; const t = setInterval(() => setWelcomeSlide(s => (s+1)%12), 3000); return () => clearInterval(t); }, [showWelcome]);
   const [showTour, setShowTour] = useState(false);
   const [boardTeamFilter, setBoardTeamFilter] = useState('');
   const [sport, setSport] = useState('NBA');
@@ -34,10 +36,15 @@ export default function App() {
         <div style={{textAlign:'center',maxWidth:900,padding:40}}>
           <h1 style={{fontSize:56,background:'linear-gradient(90deg,#22d3ee,#8b5cf6,#ec4899,#f59e0b)',WebkitBackgroundClip:'text',backgroundClip:'text',color:'transparent',marginBottom:16}}>LineLab</h1>
           <p style={{color:'#a5b4fc',fontSize:18,marginBottom:24}}>AI-powered prop research for NBA & NFL. Hit rates, predictions, value flags, and daily boards — all in one place.</p>
-          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(120px,1fr))',gap:12,marginBottom:24}}>
-            {['NbaComic1.webp','NbaComic2.webp','NFLNBAComic1.jpg','NbaComic3.jpg','NbaComic4.jpg','NbaComic5.jpg','NbaComic6.jpg','NbaComic7.jpg','NbaComic8.jpg','NbaComic9.jpg','NbaComic10.jpg','NbaComic11.jpg','NbaComic12.jpg','NFLComic1.jpg'].map((img,i) => (
-              <img key={i} src={'/' + img} alt='' style={{width:'100%',borderRadius:12,boxShadow:'0 8px 24px rgba(0,0,0,0.4)',transition:'transform 0.2s'}} onMouseEnter={e=>e.target.style.transform='scale(1.05)'} onMouseLeave={e=>e.target.style.transform='scale(1)'} />
+          <div style={{marginBottom:24,position:'relative',maxWidth:500,margin:'0 auto 24px'}}>
+            {['NbaComic1.webp','NbaComic2.webp','NbaComic3.jpg','NbaComic4.jpg','NbaComic5.jpg','NbaComic6.jpg','NbaComic7.jpg','NbaComic8.jpg','NbaComic9.jpg','NbaComic10.jpg','NbaComic11.jpg','NbaComic12.jpg'].map((img,i) => (
+              <img key={i} src={'/' + img} alt='' style={{width:'100%',borderRadius:16,boxShadow:'0 12px 40px rgba(0,0,0,0.5)',display: i === welcomeSlide ? 'block' : 'none',transition:'opacity 0.5s'}} />
             ))}
+            <div style={{display:'flex',justifyContent:'center',gap:6,marginTop:12}}>
+              {Array.from({length:12}).map((_,i) => (
+                <button key={i} onClick={()=>setWelcomeSlide(i)} style={{width:8,height:8,borderRadius:'50%',border:'none',background: i===welcomeSlide?'#8b5cf6':'#475569',cursor:'pointer',padding:0}} />
+              ))}
+            </div>
           </div>
           <button onClick={()=>setShowWelcome(false)} style={{padding:'12px 32px',fontSize:16,borderRadius:12,border:'none',background:'linear-gradient(90deg,#6366f1,#8b5cf6,#ec4899)',color:'#fff',cursor:'pointer',boxShadow:'0 0 30px rgba(99,102,241,0.6)'}}>
             Enter LineLab
