@@ -37,7 +37,6 @@ export async function oddsAdapter(sport, date) {
   }
   // Fall back to cached real data if available
   if (oddsCache[cacheKey]) return oddsCache[cacheKey];
-  // Last resort: mock odds (clearly marked)
-  const r = await (await import('./odds/mockOddsAdapter.js')).mockOddsAdapter.getProps(sport, date);
-  return (r || []).map(p => ({ ...p, source: 'mock (demo)', book: p.book || 'MockBook' }));
+  // No mock fallback — real sportsbook data only.
+  return [];
 }

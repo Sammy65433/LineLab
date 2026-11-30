@@ -47,11 +47,16 @@ export default function App() {
         <div style={{background:'var(--panel)',borderRadius:16,padding:32,maxWidth:500,color:'var(--text)'}}>
           <h2>Quick Tour</h2>
           <ol style={{lineHeight:2}}>
-            <li><strong>Sidebar:</strong> Switch between NBA/NFL and views (Daily Board, Player, Teams).</li>
-            <li><strong>Daily Board:</strong> Browse props grouped by sport and team. Sort by hit rate or edge.</li>
-            <li><strong>Player:</strong> Pick a player, stat, and alternate lines. See hit rates, game log, opponent splits, and predictions.</li>
+            <li><strong>Sidebar:</strong> Switch between NBA/NFL and views (Daily Board, Player, Teams, Notes, Kalshi, Cheatsheet, EV, Learn).</li>
+            <li><strong>Daily Board:</strong> Browse props grouped by sport and team. Filter by team/player. Sort by hit rate or edge. Real sportsbook odds (SharpAPI).</li>
+            <li><strong>Player:</strong> Pick a player, stat, and alternate lines. See hit rates, game log chart, opponent ranks, head-to-head, and predictions.</li>
             <li><strong>Teams:</strong> View top players by minutes with PPG/RPG/APG/PRA and team offense/defense ranks.</li>
-            <li><strong>Predictions:</strong> Enter a line and get projected stat + over probability. Positive edge = value.</li>
+            <li><strong>Predictions:</strong> Enter a line and get projected stat + over probability. Positive edge = value. EV = expected value per $100.</li>
+            <li><strong>Cheatsheet:</strong> Props grouped by hit rate (100%, 80%+, etc.) with team logos and headshots.</li>
+            <li><strong>EV:</strong> Positive expected value bets separated by NBA and NFL.</li>
+            <li><strong>Kalshi:</strong> Live prediction market prices for NBA/NFL games.</li>
+            <li><strong>Notes:</strong> Sync notes via kashi.io.</li>
+            <li><strong>Learn:</strong> Sports betting data concepts and math.</li>
           </ol>
           <button onClick={()=>setShowTour(false)} style={{marginTop:16,padding:'8px 20px',borderRadius:8,border:'none',background:'linear-gradient(90deg,#6366f1,#8b5cf6)',color:'#fff',cursor:'pointer'}}>Close</button>
         </div>
@@ -80,11 +85,12 @@ export default function App() {
           <button className={view==='kalshi'?'active':''} onClick={()=>setView('kalshi')}>📈 Kalshi</button>
           <button className={view==='cheatsheet'?'active':''} onClick={()=>setView('cheatsheet')}>📋 Cheatsheet</button>
           <button className={view==='ev'?'active':''} onClick={()=>setView('ev')}>💰 EV</button>
+          <button className={view==='learn'?'active':''} onClick={()=>setView('learn')}>📚 Learn</button>
           <button onClick={()=>setShowTour(true)}>🗺️ Tour</button>
         </nav>
       </aside>
       <main style={{flex:1,minWidth:0}}>
-        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage sport={sport} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : view==='ev' ? <EVPage /> : <TeamsPage sport={sport} />}
+        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage sport={sport} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : view==='ev' ? <EVPage /> : view==='learn' ? <LearnPage /> : <TeamsPage sport={sport} />}
       </main>
     </div>
   );
@@ -1077,6 +1083,34 @@ function EVPage() {
       <button onClick={load} style={{marginBottom:8}}>{loading?'Loading...':'Refresh'}</button>
       {renderSport(nba, 'NBA')}
       {renderSport(nfl, 'NFL')}
+    </div>
+  );
+}
+
+
+function LearnPage() {
+  const sections = [
+    { title: 'What is +EV (Expected Value)?', body: 'EV measures whether a bet is profitable long-term. A bet is +EV when the sportsbook\'s odds are higher than the true probability. Formula: EV% = (Book Odds / Fair Odds - 1) x 100. Over thousands of bets, +EV bettors profit.' },
+    { title: 'How to Remove the Vig', body: 'The vig (juice) is the sportsbook\'s margin. To find true probability: 1) Convert American odds to implied probability. 2) Sum all outcomes in the market. 3) Normalize each probability. 4) Convert back to odds. SharpAPI uses Pinnacle (sharpest book) as the reference.' },
+    { title: 'What is Arbitrage?', body: 'Arbitrage is betting on all outcomes across different sportsbooks to guarantee profit. If Book A has Team X at +110 and Book B has Team Y at +105, you can bet both and lock in profit regardless of outcome.' },
+    { title: 'Hit Rate', body: 'Hit rate = (number of games where player exceeded the line) / (total games). We show L5, L10, L15 windows. Always check sample size — fewer than 3 games is unreliable.' },
+    { title: 'Implied Probability', body: 'American odds -110 = 52.4% implied probability. +150 = 40%. Formula: negative odds: (-odds)/(-odds+100). Positive odds: 100/(odds+100).' },
+    { title: 'Expected Value (EV)', body: 'EV = (Probability of winning x Amount won) - (Probability of losing x Amount lost). Per $100 stake. Positive EV = profitable long-term. Our model uses L5/L10/L15 averages, opponent defense, home/away, and minutes trends.' },
+    { title: 'Opponent Defense Ranks', body: 'Teams ranked by points allowed (NBA) or yards allowed (NFL). Top-10 defenses are hardest to score against. Bottom-10 are easiest. We split hit rates by opponent defense tier.' },
+    { title: 'Head-to-Head (H2H)', body: 'How a player performs against a specific opponent. Small samples (under 3 games) are flagged with a warning.' },
+    { title: 'Line Movement', body: 'Odds change as money comes in. SharpAPI tracks these changes. Our board uses the latest available lines.' },
+    { title: 'Kalshi (Prediction Markets)', body: 'Kalshi is a regulated prediction market. Prices (0.00-1.00) represent market-implied probability. 0.57 = 57% chance. Bid = sell price, Ask = buy price.' },
+  ];
+  return (
+    <div className="panel">
+      <h3>📚 Learn — Sports Betting Data Concepts</h3>
+      <div className="muted" style={{marginBottom:8}}>Educational content. Not betting advice.</div>
+      {sections.map((s,i) => (
+        <div key={i} className="card" style={{marginBottom:8}}>
+          <div style={{fontWeight:700}}>{s.title}</div>
+          <div className="muted" style={{fontSize:13,marginTop:4}}>{s.body}</div>
+        </div>
+      ))}
     </div>
   );
 }
