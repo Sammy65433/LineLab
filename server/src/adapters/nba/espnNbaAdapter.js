@@ -4,7 +4,7 @@ import { nbaMockAdapter } from './mockNbaAdapter.js';
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
 const HEADERS = { Accept: 'application/json' };
 const TTL = { teams: 24 * 3600e3, players: 6 * 3600e3, logs: 30 * 60e3 };
-const MAX_GAMES_PER_TEAM = 25;
+const MAX_GAMES_PER_TEAM = 8;
 const CONCURRENCY = 6;
 const MAX_FAIL_RATE = 0.05;
 

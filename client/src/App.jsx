@@ -479,6 +479,7 @@ function BoardPage({ sport: sportProp }) {
   useEffect(() => { api.recommendedPra('NBA', 'week', 15).then(setWeeklyPra).catch(()=>{}); }, []);
   const [dailyPra, setDailyPra] = useState(null);
   const [nflPra, setNflPra] = useState(null);
+  const [parlay, setParlay] = useState(null);
 
   const load = async () => {
     setLoading(true); setErr(null);
@@ -519,6 +520,7 @@ function BoardPage({ sport: sportProp }) {
             <option value="edge">Edge</option>
           </select>
           <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
+          <button onClick={() => api.parlay(sport==='ALL'?'NBA':sport, 6).then(setParlay).catch(()=>{})}>6-Leg Parlay</button>
 
         </div>
       </div>
@@ -555,6 +557,27 @@ function BoardPage({ sport: sportProp }) {
               ))}
             </div>
           </div>
+        </div>
+      )}
+      {parlay && parlay.legs && (
+        <div className="panel">
+          <h3>6-Leg Value Parlay ({parlay.sport})</h3>
+          <div className="muted">Combined est. probability: {(parlay.combinedProb*100).toFixed(2)}% | Combined decimal odds: {parlay.combinedDecimalOdds}</div>
+          <table>
+            <thead><tr><th>Player</th><th>Stat</th><th>Line</th><th>Odds</th><th>Edge</th></tr></thead>
+            <tbody>
+              {parlay.legs.map((l,i) => (
+                <tr key={i}>
+                  <td>{l.playerName}</td>
+                  <td>{STAT_LABEL[l.stat]}</td>
+                  <td>{l.line}+</td>
+                  <td>{l.overOdds}</td>
+                  <td className={l.edge>0?'value-pos':'value-neg'}>{l.edge !== null ? (l.edge*100).toFixed(1)+'%' : '-'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="warn" style={{marginTop:8}}>Estimated, not guaranteed</div>
         </div>
       )}
       {data && (

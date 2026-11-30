@@ -595,6 +595,39 @@ const appHandler = async (req, res) => {
       return;
     }
 
+    if (path === '/api/parlay') {
+      const sport = (q.sport || 'NBA').toUpperCase();
+      const date = new Date().toISOString().slice(0,10);
+      const n = Number(q.n || 6);
+      // reuse board logic by fetching props
+      const props = await getOddsProps(sport, date);
+      // get logs for each player and compute edge
+      const entries = [];
+      for (const prop of (props||[])) {
+        const logs = await getGameLogs(sport, prop.playerId).catch(()=>[]);
+        if (!logs || !logs.length) continue;
+        const minMinutes = sport==='NBA'?config.minMinutesNba:config.minSnapsNfl;
+        const marketToStat = { points:'points', rebounds:'rebounds', assists:'assists', pra:'pra', passYards:'passYards', rushYards:'rushYards', recYards:'recYards', passRushYards:'passRushYards' };
+        const statKey = marketToStat[prop.market] || prop.market;
+        const hr = hitRate(logs, statKey, prop.line, 10, minMinutes);
+        const players = await listPlayers(sport, '');
+        let allLogs = [];
+        for (const pl of players) { const gl = await getGameLogs(sport, pl.id); allLogs = allLogs.concat(gl); }
+        const { total } = computeDefenseRanks(allLogs, statKey);
+        const pred = predictOver({ games: logs, stat: statKey, line: prop.line, minThreshold: minMinutes, opponentRank: Math.round(total/2), totalTeams: total, homeAway: 'home', h2hGamesList: [] });
+        const imp = impliedProbability(prop.overOdds);
+        const edge = imp !== null ? pred.probability - imp : 0;
+        entries.push({ ...prop, stat: statKey, hitRate: hr, prediction: pred, edge, impliedProb: imp });
+      }
+      entries.sort((a,b) => (b.edge||0) - (a.edge||0));
+      const legs = entries.slice(0, n);
+      // combined probability (independent) and payout
+      const combinedProb = legs.reduce((a,e) => a * (e.prediction?.probability || 0.5), 1);
+      const combinedOdds = legs.reduce((a,e) => a * (e.overOdds > 0 ? (e.overOdds/100+1) : (100/Math.abs(e.overOdds)+1)), 1);
+      send(res, 200, { sport, date, n, legs, combinedProb: Number(combinedProb.toFixed(4)), combinedDecimalOdds: Number(combinedOdds.toFixed(2)), disclaimer: 'Estimated, not guaranteed' });
+      return;
+    }
+
     // teams
     if (path === '/api/teams') {
       const sport = (q.sport || 'NBA').toUpperCase();
