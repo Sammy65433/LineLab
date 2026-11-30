@@ -437,6 +437,10 @@ function PlayerPage({ sport: sportProp }) {
                   <div className="card">
                     <div className="muted">Est. over probability</div>
                     <div style={{fontSize:24,fontWeight:700}}>{(pred.prediction.probability*100).toFixed(1)}%</div>
+                    <div style={{marginTop:6,height:10,background:'#e5e7eb',borderRadius:5,overflow:'hidden'}}>
+                      <div style={{height:'100%',width:(pred.prediction.probability*100)+'%',background: pred.prediction.probability>=0.6 ? 'linear-gradient(90deg,#22c55e,#16a34a)' : pred.prediction.probability>=0.4 ? 'linear-gradient(90deg,#eab308,#ca8a04)' : 'linear-gradient(90deg,#ef4444,#dc2626)',borderRadius:5,transition:'width 0.3s'}} />
+                    </div>
+                    <div className="muted" style={{fontSize:10,marginTop:2}}>Green = likely over. Red = likely under. Yellow = toss-up.</div>
                   </div>
                   <div className="card">
                     <div className="muted">Std dev (how much the stats bounce around)</div>
@@ -981,8 +985,9 @@ function CheatsheetPage({ sport }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [minGames, setMinGames] = useState(1);
-  const [minHitRate, setMinHitRate] = useState(0.6);
+  const [minHitRate, setMinHitRate] = useState(0);
   const [teamFilter, setTeamFilter] = useState('');
+  const [statFilter, setStatFilter] = useState('');
   const load = async () => {
     setLoading(true);
     try {
@@ -990,6 +995,7 @@ function CheatsheetPage({ sport }) {
       const d = await (await fetch('/api/board?sport=' + sp + '&window=10&sort=hitRate')).json();
       let filtered = (d.entries||[]).filter(e => e.hitRate && e.hitRate.games >= minGames && e.hitRate.pct >= minHitRate && e.book !== 'MockBook' && e.source !== 'mock (demo)');
       if (teamFilter) filtered = filtered.filter(e => e.team === teamFilter);
+      if (statFilter) filtered = filtered.filter(e => e.stat === statFilter);
       const groups = {};
       for (const e of filtered) {
         const key = e.hitRate.hits + '/' + e.hitRate.games;
@@ -1000,10 +1006,11 @@ function CheatsheetPage({ sport }) {
     } catch (e) { setData({ error: String(e) }); }
     finally { setLoading(false); }
   };
-  useEffect(() => { load(); }, [sport, minGames, minHitRate, teamFilter]);
+  useEffect(() => { load(); }, [sport, minGames, minHitRate, teamFilter, statFilter]);
   return (
     <div className="panel">
       <h3>📋 Cheatsheet — Props by hit rate</h3>
+      <div className="muted" style={{fontSize:11,marginBottom:6}}>Note: PRA (Points+Rebounds+Assists) is not available from the current free sportsbook feed. Available stats depend on the sportsbook.</div>
       <div className="row" style={{marginBottom:8}}>
         <label>Min games</label>
         <input type="number" value={minGames} onChange={e=>setMinGames(Number(e.target.value))} style={{width:60}} />
@@ -1019,6 +1026,11 @@ function CheatsheetPage({ sport }) {
         <select value={teamFilter} onChange={e=>setTeamFilter(e.target.value)}>
           <option value="">All teams</option>
           {data && data.entries && [...new Set(data.entries.map(e=>e.team))].sort().map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
+        <label>Stat</label>
+        <select value={statFilter} onChange={e=>setStatFilter(e.target.value)}>
+          <option value="">All stats</option>
+          {data && data.entries && [...new Set(data.entries.map(e=>e.stat))].sort().map(st => <option key={st} value={st}>{STAT_LABEL[st]||st}</option>)}
         </select>
         <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
       </div>

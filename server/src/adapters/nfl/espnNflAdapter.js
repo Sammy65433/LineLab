@@ -148,16 +148,11 @@ async function loadRealLogs() {
     }
   }
   for (const pid of Object.keys(logs)) logs[pid].sort((a, b) => b.date.localeCompare(a.date));
-  // fallback for players with no logs
+  // No synthetic fallback — real data only. Players without real logs get empty arrays.
   const allPlayers = await loadPlayers();
   for (const p of allPlayers) {
     if (!logs[p.id] || logs[p.id].length === 0) {
-      const { nflMockAdapter, generateLogs } = await import('./mockNflAdapter.js');
-      const baseMap = { QB:{pass:230,rush:15,snaps:62}, RB:{rush:70,rec:25,snaps:48}, WR:{rec:70,snaps:55}, TE:{rec:50,snaps:50}, FB:{rush:20,rec:10,snaps:20} };
-      const base = baseMap[p.position] || baseMap.WR;
-      const type = p.position === 'QB' ? 'QB' : (p.position === 'RB' || p.position === 'FB' ? 'RB' : 'WR');
-      const pseudo = { id: p.id, name: p.name, team: p.team, position: p.position, type, base };
-      logs[p.id] = generateLogs(pseudo);
+      logs[p.id] = [];
     }
   }
   cache.realLogs = logs; cache.realLogsAt = Date.now();

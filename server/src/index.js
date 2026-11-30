@@ -190,7 +190,7 @@ const appHandler = async (req, res) => {
         defenseRanks: ranks,
         buckets: Object.fromEntries(Object.entries(buckets).map(([k,v])=>[k, v.length])),
         bucketRates,
-        h2h: { opponent: targetOpp, games: hhElig.length, avg: hhAvg, hits: hhHits, hitRate: hhElig.length && line!==null ? hhHits/hhElig.length : null, warn: hhElig.length < 3, gameLog: hhElig.slice(0,10).map(g => ({ date: g.date, value: statValue(g, stat), minutes: minutesOf(g), homeAway: g.homeAway })) },
+        h2h: { opponent: targetOpp, games: hh.length, eligibleGames: hhElig.length, avg: hhAvg, hits: hhHits, hitRate: hhElig.length && line!==null ? hhHits/hhElig.length : null, warn: hhElig.length < 3, gameLog: hh.slice(0,15).map(g => ({ date: g.date, value: statValue(g, stat), minutes: minutesOf(g), homeAway: g.homeAway, eligible: (minutesOf(g) >= minMinutes) })) },
         team,
       });
       return;
