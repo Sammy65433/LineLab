@@ -605,6 +605,13 @@ function BoardPage({ sport: sportProp }) {
           <div className="warn" style={{marginTop:8}}>Estimated, not guaranteed</div>
         </div>
       )}
+      <div className="panel" style={{fontSize:12}}>
+        <h3>💡 How EV &amp; Edge work (5th-grade version)</h3>
+        <div><strong>Edge</strong> = Our chance the bet wins − The sportsbook's chance. If we think a player scores 25+ points 80% of the time, but the sportsbook's odds only imply 50%, the edge is 80% − 50% = +30%. That's a good bet.</div>
+        <div style={{marginTop:4}}><strong>EV (Expected Value)</strong> = If you bet $100 over and over on this same bet, how much money would you make on average? Positive EV = you'd make money long-term. Negative EV = you'd lose money. It's just (chance to win × money you win) − (chance to lose × money you lose).</div>
+        <div style={{marginTop:4}}><strong>Book</strong> = which sportsbook the odds/line came from (MockBook = demo data).</div>
+        <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed — these are model guesses, not certainties.</div>
+      </div>
       {data && data.entries && data.entries.filter(e=>e.ev>0).length > 0 && (
         <div className="panel">
           <h3>💰 +EV Bets (positive expected value)</h3>
