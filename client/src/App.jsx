@@ -529,7 +529,7 @@ function BoardPage({ sport: sportProp }) {
             {nflPra.recommended.map((rp,i) => (
               <div className="card" key={i}>
                 <div style={{fontWeight:700}}>{rp.playerName} ({rp.team}) — {STAT_LABEL[rp.stat]} {rp.line}+{rp.opponent ? ` vs ${rp.opponent}` : ''}</div>
-                <div className="muted">Avg {rp.avg} | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
+                <div className="muted">Avg {rp.avg} | Games {rp.hitRate.games} | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
                 <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
                 <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
               </div>
