@@ -86,11 +86,12 @@ export default function App() {
           <button className={view==='cheatsheet'?'active':''} onClick={()=>setView('cheatsheet')}>📋 Cheatsheet</button>
           <button className={view==='ev'?'active':''} onClick={()=>setView('ev')}>💰 EV</button>
           <button className={view==='learn'?'active':''} onClick={()=>setView('learn')}>📚 Learn</button>
+          <button className={view==='games'?'active':''} onClick={()=>setView('games')}>📅 Games</button>
           <button onClick={()=>setShowTour(true)}>🗺️ Tour</button>
         </nav>
       </aside>
       <main style={{flex:1,minWidth:0}}>
-        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage sport={sport} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : view==='ev' ? <EVPage /> : view==='learn' ? <LearnPage /> : <TeamsPage sport={sport} />}
+        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage sport={sport} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : view==='ev' ? <EVPage /> : view==='learn' ? <LearnPage /> : view==='games' ? <GamesPage /> : <TeamsPage sport={sport} />}
       </main>
     </div>
   );
@@ -521,6 +522,7 @@ function BoardPage({ sport: sportProp }) {
   const [dailyPra, setDailyPra] = useState(null);
   const [nflPra, setNflPra] = useState(null);
   const [parlay, setParlay] = useState(null);
+  const [games, setGames] = useState(null);
 
   const load = async () => {
     setLoading(true); setErr(null);
@@ -606,6 +608,9 @@ function BoardPage({ sport: sportProp }) {
         <div className="panel">
           <h3>6-Leg Value Parlay ({parlay.sport})</h3>
           <div className="muted">Combined est. probability: {(parlay.combinedProb*100).toFixed(2)}% | Combined decimal odds: {parlay.combinedDecimalOdds}</div>
+          <div className="muted" style={{fontSize:11,marginTop:4}}>
+            💡 Combined probability = multiply each leg's win chance together (e.g., 91% x 91% x 90%...). Combined odds = multiply each leg's decimal odds. If you bet $1, you'd win about ${parlay.combinedDecimalOdds} if all legs hit. The probability is low because ALL legs must win.
+          </div>
           <table>
             <thead><tr><th>Player</th><th>Stat</th><th>Line</th><th>Odds</th><th>Edge</th></tr></thead>
             <tbody>
@@ -641,6 +646,19 @@ function BoardPage({ sport: sportProp }) {
                 <div className="muted">Our guess: {(e.prediction.probability*100).toFixed(0)}% chance to win | Sportsbook thinks: {(e.impliedProb*100).toFixed(0)}%</div>
                 <div className="muted" style={{fontSize:11,marginTop:4}}>💡 EV = how much money you'd make on average if you bet $100 over and over. Positive = good deal. Edge = our chance minus the sportsbook's chance.</div>
                 <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {games && games.games && games.games.length > 0 && (
+        <div className="panel">
+          <h3>📅 Upcoming Games ({games.sport}) — {games.date}</h3>
+          <div className="grid">
+            {games.games.map((g,i) => (
+              <div className="card" key={i}>
+                <div style={{fontWeight:700}}>{g.awayTeam} @ {g.homeTeam}</div>
+                <div className="muted">{g.status || 'Scheduled'}</div>
               </div>
             ))}
           </div>
@@ -1154,6 +1172,68 @@ function LearnPage() {
           <div className="muted" style={{fontSize:13,marginTop:4}}>{s.body}</div>
         </div>
       ))}
+    </div>
+  );
+}
+
+
+function GamesPage() {
+  const [nba, setNba] = useState(null);
+  const [nfl, setNfl] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [date, setDate] = useState(new Date().toLocaleDateString('en-CA'));
+  const load = async () => {
+    setLoading(true);
+    try {
+      const dates = Array.from({length:7}, (_,i) => {
+        const d = new Date(date + 'T12:00:00Z');
+        d.setUTCDate(d.getUTCDate() + i);
+        return d.toISOString().slice(0,10);
+      });
+      const nbaGames = [], nflGames = [];
+      for (const dt of dates) {
+        try { const d = await (await fetch('/api/games?sport=NBA&date=' + dt)).json(); if (d.games) nbaGames.push(...d.games.map(g => ({...g, date: dt}))); } catch {}
+        try { const d = await (await fetch('/api/games?sport=NFL&date=' + dt)).json(); if (d.games) nflGames.push(...d.games.map(g => ({...g, date: dt}))); } catch {}
+      }
+      setNba(nbaGames); setNfl(nflGames);
+    } catch (e) { setNba([]); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { load(); }, [date]);
+  const renderGames = (games, label) => (
+    <div className="panel">
+      <h3>📅 {label} Games</h3>
+      {(!games || games.length === 0) && <div className="muted">No games found.</div>}
+      {games && games.length > 0 && (
+        <table>
+          <thead><tr><th>Date</th><th>Away</th><th></th><th>Home</th><th>Time/Status</th></tr></thead>
+          <tbody>
+            {games.map((g,i) => (
+              <tr key={i}>
+                <td>{g.date}</td>
+                <td style={{fontWeight:700}}>{g.awayTeam}</td>
+                <td>@</td>
+                <td style={{fontWeight:700}}>{g.homeTeam}</td>
+                <td className="muted">{g.status || 'Scheduled'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+  return (
+    <div>
+      <div className="panel" style={{fontSize:12}}>
+        <h3>📅 Upcoming Games</h3>
+        <div className="row" style={{marginBottom:8}}>
+          <label>Start date</label>
+          <input type="date" value={date} onChange={e=>setDate(e.target.value)} />
+          <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
+        </div>
+      </div>
+      {renderGames(nba, 'NBA')}
+      {renderGames(nfl, 'NFL')}
     </div>
   );
 }
