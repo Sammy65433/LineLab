@@ -55,6 +55,7 @@ function PlayerPage() {
   const [teamCode, setTeamCode] = useState('');
   const [nextGame, setNextGame] = useState(null);
   const [teamRank, setTeamRank] = useState(null);
+  const [oppRank, setOppRank] = useState(null);
   const [lines, setLines] = useState(DEFAULT_LINES['points']);
   const [lineInput, setLineInput] = useState('');
   const [windows, setWindows] = useState([15,10,5]);
@@ -95,6 +96,14 @@ function PlayerPage() {
       setTeamRank(r || null);
     }).catch(()=>{});
   }, [sport, teamCode, minMinutes]);
+
+  useEffect(() => {
+    if (!opponent) return;
+    api.ranks(sport, sport==='NBA'?'points':'passRushYards', minMinutes).then(d => {
+      const r = d.teams.find(t => t.team === opponent);
+      setOppRank(r || null);
+    }).catch(()=>{});
+  }, [sport, opponent, minMinutes]);
 
   const loadHitRates = async () => {
     if (!playerId) return;
@@ -160,9 +169,12 @@ function PlayerPage() {
             )}
             {teamRank && (
               <>
-                <div className="card"><div className="muted">Offensive rank</div><div style={{fontWeight:700}}>#{teamRank.offensiveRank}</div></div>
-                <div className="card"><div className="muted">Defensive rank</div><div style={{fontWeight:700}}>#{teamRank.defensiveRank}</div></div>
+                <div className="card"><div className="muted">Team off rank</div><div style={{fontWeight:700}}>#{teamRank.offensiveRank}</div></div>
+                <div className="card"><div className="muted">Team def rank</div><div style={{fontWeight:700}}>#{teamRank.defensiveRank}</div></div>
               </>
+            )}
+            {oppRank && (
+              <div className="card"><div className="muted">Opp def rank</div><div style={{fontWeight:700}}>#{oppRank.defensiveRank} ({oppRank.defAvgAllowed} allowed)</div></div>
             )}
           </div>
         </div>

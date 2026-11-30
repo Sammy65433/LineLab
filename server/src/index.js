@@ -453,7 +453,7 @@ const appHandler = async (req, res) => {
       }
       rows.sort((a,b) => b.avgPra - a.avgPra);
       const top = [];
-      for (const r of rows.slice(0, 5)) {
+      for (const r of rows.slice(0, 10)) {
         let opp = null, ranks = null;
         try { opp = await (sport === 'NBA' ? nbaAdapter() : nflAdapter()).getSchedule ? null : null; } catch {}
         // fetch next game via getSchedule for the player's team
