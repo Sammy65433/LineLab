@@ -679,7 +679,7 @@ function BoardPage({ sport: sportProp, initialTeam }) {
         </div>
       )}
       <div style={{display:'flex',gap:8,marginBottom:8,overflow:'hidden',borderRadius:8}}>
-        {['NbaComic1.webp','NbaComic5.jpg','NbaComic9.jpg'].map((img,i) => (
+        {(sport==='NFL' ? ['NFLComic1.jpg','NbaComic1.webp','NbaComic5.jpg'] : ['NbaComic1.webp','NbaComic5.jpg','NbaComic9.jpg']).map((img,i) => (
           <img key={i} src={'/' + img} alt='' style={{height:60,objectFit:'cover',borderRadius:8,flex:1}} />
         ))}
       </div>
@@ -1272,7 +1272,7 @@ function GamesPage({ setSport, setBoardTeamFilter, setView }) {
   return (
     <div>
       <div style={{display:'flex',gap:8,marginBottom:8,overflow:'hidden',borderRadius:8}}>
-        {['NbaComic2.webp','NbaComic6.jpg','NbaComic10.jpg'].map((img,i) => (
+        {['NFLComic1.jpg','NbaComic2.webp','NbaComic6.jpg'].map((img,i) => (
           <img key={i} src={'/' + img} alt='' style={{height:60,objectFit:'cover',borderRadius:8,flex:1}} />
         ))}
       </div>
