@@ -962,7 +962,11 @@ function CheatsheetPage({ sport }) {
           <tbody>
             {data.perfect.map((e,i) => (
               <tr key={i}>
-                <td style={{fontWeight:700,display:'flex',alignItems:'center',gap:6}}>{e.headshot && <img src={e.headshot} alt='' style={{width:24,height:24,borderRadius:'50%',objectFit:'cover'}} onError={ev=>ev.target.style.display='none'} />}{e.playerName}</td>
+                <td style={{fontWeight:700,display:'flex',alignItems:'center',gap:6}}>
+                  {e.team && <img src={'https://a.espncdn.com/i/teamlogos/' + (e.sport==='NBA'?'nba':'nfl') + '/500/' + e.team.toLowerCase() + '.png'} alt='' style={{width:20,height:20,objectFit:'contain'}} onError={ev=>ev.target.style.display='none'} />}
+                  {e.headshot && <img src={e.headshot} alt='' style={{width:24,height:24,borderRadius:'50%',objectFit:'cover'}} onError={ev=>ev.target.style.display='none'} />}
+                  {e.playerName}
+                </td>
                 <td>{e.team}</td>
                 <td>{STAT_LABEL[e.stat]}</td>
                 <td>{e.line}+</td>
