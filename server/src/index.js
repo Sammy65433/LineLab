@@ -431,7 +431,14 @@ const appHandler = async (req, res) => {
       const sport = (q.sport || 'NBA').toUpperCase();
       const period = q.period || 'week';
       const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
-      const players = (await listPlayers(sport, '')).slice(0, 10);
+      // Use players from today's scheduled games for relevance
+      const sched = await getSchedule(sport, new Date().toISOString().slice(0,10));
+      const teamsToday = new Set();
+      for (const g of (sched||[])) { teamsToday.add(g.homeTeam); teamsToday.add(g.awayTeam); }
+      let players = await listPlayers(sport, '');
+      if (teamsToday.size) players = players.filter(p => teamsToday.has(p.team));
+      if (players.length < 5) players = (await listPlayers(sport, '')).slice(0, 40);
+      players = players.slice(0, 40);
       const rows = [];
       for (const p of players) {
         const logs = await getGameLogs(sport, p.id);
