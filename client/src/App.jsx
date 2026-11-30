@@ -44,7 +44,7 @@ export default function App() {
   if (showTour) {
     return (
       <div onClick={()=>setShowTour(false)} style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.8)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:9999,overflow:'auto'}}>
-        <div onClick={e=>e.stopPropagation()} style={{background:'var(--panel)',borderRadius:16,padding:32,maxWidth:500,maxHeight:'80vh',overflow:'auto',color:'var(--text)',margin:20}}>
+        <div onClick={e=>e.stopPropagation()} style={{background:'linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4c1d95 100%)',borderRadius:16,padding:32,maxWidth:500,maxHeight:'80vh',overflow:'auto',color:'#fff',margin:20,boxShadow:'0 20px 60px rgba(0,0,0,0.5)'}}>
           <h2>Quick Tour</h2>
           <ol style={{lineHeight:2}}>
             <li><strong>Sidebar:</strong> Switch between NBA/NFL and views (Daily Board, Player, Teams, Notes, Kalshi, Cheatsheet, EV, Learn).</li>
@@ -1178,39 +1178,43 @@ function LearnPage() {
 
 
 function GamesPage() {
-  const [nba, setNba] = useState(null);
-  const [nfl, setNfl] = useState(null);
+  const [selectedDate, setSelectedDate] = useState(new Date().toLocaleDateString('en-CA'));
+  const [games, setGames] = useState({ nba: [], nfl: [] });
   const [loading, setLoading] = useState(false);
-  const [date, setDate] = useState(new Date().toLocaleDateString('en-CA'));
-  const load = async () => {
+  const [viewMonth, setViewMonth] = useState(new Date());
+  const loadDate = async (dt) => {
+    setSelectedDate(dt);
     setLoading(true);
     try {
-      const dates = Array.from({length:7}, (_,i) => {
-        const d = new Date(date + 'T12:00:00Z');
-        d.setUTCDate(d.getUTCDate() + i);
-        return d.toISOString().slice(0,10);
-      });
-      const nbaGames = [], nflGames = [];
-      for (const dt of dates) {
-        try { const d = await (await fetch('/api/games?sport=NBA&date=' + dt)).json(); if (d.games) nbaGames.push(...d.games.map(g => ({...g, date: dt}))); } catch {}
-        try { const d = await (await fetch('/api/games?sport=NFL&date=' + dt)).json(); if (d.games) nflGames.push(...d.games.map(g => ({...g, date: dt}))); } catch {}
-      }
-      setNba(nbaGames); setNfl(nflGames);
-    } catch (e) { setNba([]); }
+      const [dn, df] = await Promise.all([
+        fetch('/api/games?sport=NBA&date=' + dt).then(r=>r.json()),
+        fetch('/api/games?sport=NFL&date=' + dt).then(r=>r.json()),
+      ]);
+      setGames({ nba: dn.games||[], nfl: df.games||[] });
+    } catch (e) { setGames({nba:[],nfl:[]}); }
     finally { setLoading(false); }
   };
-  useEffect(() => { load(); }, [date]);
+  useEffect(() => { loadDate(selectedDate); }, []);
+  // calendar grid
+  const year = viewMonth.getFullYear();
+  const month = viewMonth.getMonth();
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < firstDay; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+  const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const fmt = (d) => year + '-' + String(month+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
   const renderGames = (games, label) => (
     <div className="panel">
-      <h3>📅 {label} Games</h3>
-      {(!games || games.length === 0) && <div className="muted">No games found.</div>}
+      <h3>{label === 'NBA' ? '🏀' : '🏈'} {label} Games — {fmtDate(selectedDate)}</h3>
+      {(!games || games.length === 0) && <div className="muted">No games.</div>}
       {games && games.length > 0 && (
         <table>
-          <thead><tr><th>Date</th><th>Away</th><th></th><th>Home</th><th>Time/Status</th></tr></thead>
+          <thead><tr><th>Away</th><th></th><th>Home</th><th>Status</th></tr></thead>
           <tbody>
             {games.map((g,i) => (
               <tr key={i}>
-                <td>{g.date}</td>
                 <td style={{fontWeight:700,display:'flex',alignItems:'center',gap:4}}>
                   <img src={'https://a.espncdn.com/i/teamlogos/' + (label==='NBA'?'nba':'nfl') + '/500/' + (g.awayTeam||'').toLowerCase() + '.png'} alt='' style={{width:20,height:20,objectFit:'contain'}} onError={ev=>ev.target.style.display='none'} />
                   {g.awayTeam}
@@ -1230,16 +1234,28 @@ function GamesPage() {
   );
   return (
     <div>
-      <div className="panel" style={{fontSize:12}}>
-        <h3>📅 Upcoming Games</h3>
+      <div className="panel">
+        <h3>📅 Game Calendar</h3>
         <div className="row" style={{marginBottom:8}}>
-          <label>Start date</label>
-          <input type="date" value={date} onChange={e=>setDate(e.target.value)} />
-          <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
+          <button onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth()-1, 1))}>◀</button>
+          <span style={{fontWeight:700}}>{monthNames[month]} {year}</span>
+          <button onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth()+1, 1))}>▶</button>
         </div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(7,1fr)',gap:4,textAlign:'center'}}>
+          {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => <div key={d} style={{fontWeight:700,fontSize:11}}>{d}</div>)}
+          {cells.map((d,i) => d === null ? <div key={i}></div> : (
+            <button key={i} onClick={() => loadDate(fmt(d))} style={{
+              padding:6, borderRadius:6, border:'1px solid var(--border)',
+              background: fmt(d) === selectedDate ? 'var(--blue)' : 'var(--panel2)',
+              color: fmt(d) === selectedDate ? '#fff' : 'var(--text)', cursor:'pointer', fontSize:12
+            }}>{d}</button>
+          ))}
+        </div>
+        <div style={{marginTop:8}} className="muted">Selected: {fmtDate(selectedDate)}</div>
       </div>
-      {renderGames(nba, 'NBA')}
-      {renderGames(nfl, 'NFL')}
+      {loading && <div className="muted">Loading...</div>}
+      {renderGames(games.nba, 'NBA')}
+      {renderGames(games.nfl, 'NFL')}
     </div>
   );
 }
