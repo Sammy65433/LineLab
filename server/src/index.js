@@ -327,6 +327,8 @@ const appHandler = async (req, res) => {
       let players = null;
       if (typeof a.getRoster === 'function') players = await a.getRoster(team);
       if (!players) players = (await listPlayers(sport, '')).filter(p => p.team === team);
+      let injuries = null;
+      try { if (typeof a.getInjuries === 'function') injuries = await a.getInjuries(); } catch {}
       const rows = [];
       for (const p of players) {
         const logs = await getGameLogs(sport, p.id);
@@ -343,8 +345,9 @@ const appHandler = async (req, res) => {
         const avgRec = elig.reduce((a,g)=>a+statValue(g,'recYards'),0)/elig.length;
         const avgPR = elig.reduce((a,g)=>a+statValue(g,'passRushYards'),0)/elig.length;
         const avgStat = elig.reduce((a,g)=>a+statValue(g,stat),0)/elig.length;
+        const inj = injuries ? (injuries.byId?.[p.id] || injuries.byName?.[p.name?.toLowerCase()]) : null;
         rows.push({
-          playerId: p.id, name: p.name, position: p.position,
+          playerId: p.id, name: p.name, position: p.position, injury: inj,
           games: logs.length, eligibleGames: elig.length,
           avgMinutes: Number(avgMin.toFixed(1)),
           avgSnaps: Number(avgSnaps.toFixed(1)),
@@ -497,9 +500,13 @@ const appHandler = async (req, res) => {
       const sport = 'NFL';
       const minMinutes = Number(q.minMinutes || config.minSnapsNfl);
       const players = await listPlayers(sport, '');
+      // injury filter
+      let injuries = null;
+      try { const a = nflAdapter(); if (typeof a.getInjuries === 'function') injuries = await a.getInjuries(); } catch {}
       const markets = ['passYards','rushYards','recYards','passRushYards'];
       const rows = [];
       for (const p of players.slice(0, 40)) {
+        if (injuries) { const inf = injuries.byId?.[p.id] || injuries.byName?.[p.name?.toLowerCase()]; if (inf && /out|ir|doubtful/i.test(inf.status)) continue; }
         const logs = await getGameLogs(sport, p.id);
         const elig = eligibleGames(logs, minMinutes);
         if (elig.length < 5) continue;

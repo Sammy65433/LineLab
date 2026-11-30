@@ -660,7 +660,7 @@ function TeamsPage() {
           {sport === 'NBA' ? (
           <table>
             <thead>
-              <tr><th>#</th><th>Player</th><th>Pos</th><th>Games</th><th>MPG</th><th>PPG</th><th>RPG</th><th>APG</th><th>PRA</th></tr>
+              <tr><th>#</th><th>Player</th><th>Pos</th><th>Games</th><th>MPG</th><th>PPG</th><th>RPG</th><th>APG</th><th>PRA</th><th>Injury</th></tr>
             </thead>
             <tbody>
               {data.players.map((p,i) => (
@@ -674,6 +674,7 @@ function TeamsPage() {
                   <td>{p.avgRebounds}</td>
                   <td>{p.avgAssists}</td>
                   <td>{p.avgPra}</td>
+                  <td>{p.injury ? <span className="warn">{p.injury.status}</span> : '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -681,7 +682,7 @@ function TeamsPage() {
           ) : (
           <table>
             <thead>
-              <tr><th>#</th><th>Player</th><th>Pos</th><th>Games</th><th>Snaps</th><th>PassYds</th><th>RushYds</th><th>RecYds</th><th>Pass+Rush</th></tr>
+              <tr><th>#</th><th>Player</th><th>Pos</th><th>Games</th><th>Snaps</th><th>PassYds</th><th>RushYds</th><th>RecYds</th><th>Pass+Rush</th><th>Injury</th></tr>
             </thead>
             <tbody>
               {data.players.map((p,i) => (
@@ -695,6 +696,7 @@ function TeamsPage() {
                   <td>{p.avgRushYards}</td>
                   <td>{p.avgRecYards}</td>
                   <td>{p.avgPassRushYards}</td>
+                  <td>{p.injury ? <span className="warn">{p.injury.status}</span> : '—'}</td>
                 </tr>
               ))}
             </tbody>
