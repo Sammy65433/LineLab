@@ -77,8 +77,8 @@ export default function App() {
     );
   }
   return (
-    <div className="app" style={{display:'flex',gap:16}}>
-      <aside style={{width:200,flexShrink:0}}>
+    <div className="app" style={{display:'flex',gap:16,flexWrap:'wrap'}}>
+      <aside style={{width:200,flexShrink:0,minWidth:180}} className="sidebar">
         <h1>LineLab</h1>
         <span className="muted" style={{fontSize:12}}>Data source: {source || 'unknown'}</span>
         {source && source.includes('bundled') && (
@@ -536,7 +536,7 @@ function BoardPage({ sport: sportProp, initialTeam }) {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState(null);
   const [weeklyPra, setWeeklyPra] = useState(null);
-  const [trending, setTrending] = useState(null);
+  const [trending, setTrending] = useState([]);
   useEffect(() => { api.recommendedPra('NBA', 'week', 15).then(setWeeklyPra).catch(()=>{}); }, []);
   const [dailyPra, setDailyPra] = useState(null);
   const [nflPra, setNflPra] = useState(null);
@@ -556,7 +556,8 @@ function BoardPage({ sport: sportProp, initialTeam }) {
   useEffect(() => {
     api.recommendedPra('NBA', 'week', 15).then(setWeeklyPra).catch(()=>{});
     api.recommendedNfl(10).then(setNflPra).catch(()=>{});
-    api.trending(sport, stat || (sport==='NBA'?'points':'passYards'), 15).then(setTrending).catch(()=>{});
+    const stats = sport === 'NBA' ? ['points','pra'] : ['passYards','rushYards','recYards','rushRecYards'];
+    Promise.all(stats.map(st => api.trending(sport, st, 15).then(d => ({...d, stat: st})))).then(setTrending).catch(()=>{});
   }, [sport, stat]);
 
   return (
@@ -603,26 +604,26 @@ function BoardPage({ sport: sportProp, initialTeam }) {
           </div>
         </div>
       )}
-      {trending && trending.hot && (
-        <div className="panel">
-          <h3>🔥 Who's Hot / ❄️ Who's Cool</h3>
-          <div className="muted" style={{fontSize:12,marginBottom:6}}>L5 = average of last 5 games. L15 = average of last 15 games. If L5 is higher than L15, the player is trending UP (hot). If L5 is lower, they are trending DOWN (cool). The number in parentheses is the difference.</div>
+      {Array.isArray(trending) && trending.map((tr,ti) => (
+        <div key={ti} className="panel">
+          <h3>🔥 Who's Hot / ❄️ Who's Cool — {STAT_LABEL[tr.stat] || tr.stat}</h3>
+          <div className="muted" style={{fontSize:12,marginBottom:6}}>L5 = average of last 5 games. L15 = average of last 15 games. If L5 is higher, the player is trending UP (hot). The number in parentheses is the difference.</div>
           <div className="grid">
             <div className="card">
-              <div style={{fontWeight:700,color:'#22c55e'}}>🔥 Hot (L5 vs L15)</div>
-              {trending.hot.map((t,i) => (
+              <div style={{fontWeight:700,color:'#22c55e'}}>🔥 Hot</div>
+              {(tr.hot||[]).map((t,i) => (
                 <div key={i} style={{fontSize:13,marginTop:4}}>{t.playerName} ({t.team}) — L5: {t.avg5} vs L15: {t.avg15} ({t.delta > 0 ? '+' : ''}{t.delta})</div>
               ))}
             </div>
             <div className="card">
-              <div style={{fontWeight:700,color:'#60a5fa'}}>❄️ Cool (L5 vs L15)</div>
-              {trending.cool.map((t,i) => (
+              <div style={{fontWeight:700,color:'#60a5fa'}}>❄️ Cool</div>
+              {(tr.cool||[]).map((t,i) => (
                 <div key={i} style={{fontSize:13,marginTop:4}}>{t.playerName} ({t.team}) — L5: {t.avg5} vs L15: {t.avg15} ({t.delta > 0 ? '+' : ''}{t.delta})</div>
               ))}
             </div>
           </div>
         </div>
-      )}
+      ))}
       {parlay && parlay.legs && (
         <div className="panel">
           <h3>6-Leg Value Parlay ({parlay.sport})</h3>

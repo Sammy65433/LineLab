@@ -74,3 +74,10 @@ nav button {
   h3 { font-size: 16px; }
   img { max-width: 100%; height: auto; }
 }
+
+@media (max-width: 768px) {
+  .app { flex-direction: column !important; }
+  .sidebar { width: 100% !important; min-width: 0 !important; }
+  .sidebar button { display: inline-block; width: auto; margin: 2px; }
+  .sidebar h1 { display: inline; margin-right: 12px; }
+}
