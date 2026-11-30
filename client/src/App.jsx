@@ -527,7 +527,8 @@ function BoardPage({ sport: sportProp, initialTeam, initialGame }) {
   const [sport, setSport] = useState(sportProp || 'NBA');
   useEffect(() => { setSport(sportProp || 'NBA'); }, [sportProp]);
   const [stat, setStat] = useState('');
-  const [teamFilter, setTeamFilter] = useState('');
+  const [teamFilter, setTeamFilter] = useState(initialTeam || '');
+  const [gameFilter, setGameFilter] = useState(initialGame || '');
   const [playerFilter, setPlayerFilter] = useState('');
   const [limit, setLimit] = useState(20);
   const [minHitRate, setMinHitRate] = useState(0);
@@ -1098,7 +1099,8 @@ function EVPage() {
   const [nba, setNba] = useState(null);
   const [nfl, setNfl] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [teamFilter, setTeamFilter] = useState('');
+  const [teamFilter, setTeamFilter] = useState(initialTeam || '');
+  const [gameFilter, setGameFilter] = useState(initialGame || '');
   const [playerFilter, setPlayerFilter] = useState('');
   const [limit, setLimit] = useState(20);
   const load = async () => {
