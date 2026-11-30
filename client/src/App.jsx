@@ -8,6 +8,7 @@ const DEFAULT_LINES = {
   points:[15,20,25,30], rebounds:[5,8,10,12], assists:[5,8,10,12], pra:[30,35,40,45],
   passYards:[200,250,300,350], rushYards:[30,50,70,90], recYards:[30,50,70,90], passRushYards:[250,300,350,400],
 };
+function fmtDate(d) { if (!d) return ''; const dt = new Date(d + 'T12:00:00'); return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
 const STAT_LABEL = {
   points:'Points', rebounds:'Rebounds', assists:'Assists', pra:'PRA',
   passYards:'Pass Yards', rushYards:'Rush Yards', recYards:'Rec Yards', passRushYards:'Pass+Rush Yards',
@@ -54,9 +55,9 @@ export default function App() {
           <button className={sport==='NFL'?'active':''} onClick={()=>setSport('NFL')}>NFL</button>
         </div>
         <nav style={{display:'flex',flexDirection:'column',gap:6,marginTop:12}}>
-          <button className={view==='board'?'active':''} onClick={()=>setView('board')}>Daily Board</button>
-          <button className={view==='player'?'active':''} onClick={()=>setView('player')}>Player</button>
-          <button className={view==='teams'?'active':''} onClick={()=>setView('teams')}>Teams</button>
+          <button className={view==='board'?'active':''} onClick={()=>setView('board')}>📊 Daily Board</button>
+          <button className={view==='player'?'active':''} onClick={()=>setView('player')}>🏀 Player</button>
+          <button className={view==='teams'?'active':''} onClick={()=>setView('teams')}>👥 Teams</button>
         </nav>
       </aside>
       <main style={{flex:1,minWidth:0}}>
@@ -90,6 +91,7 @@ function PlayerPage({ sport: sportProp }) {
   const [pred, setPred] = useState(null);
   const [odds, setOdds] = useState('');
   const [showCalc, setShowCalc] = useState(false);
+  useEffect(() => { if (playerId && selectedLine) loadSplits(selectedLine); }, [selectedLine, playerId]);
   const [opponentToggle, setOpponentToggle] = useState('player');
 
   const stats = sport === 'NBA' ? NBA_STATS : NFL_STATS;
@@ -279,7 +281,7 @@ function PlayerPage({ sport: sportProp }) {
               <tbody>
                 {logs.slice(0,15).map((g,i) => (
                   <tr key={i}>
-                    <td>{g.date}</td>
+                    <td>{fmtDate(g.date)}</td>
                     <td>{g.opponent}</td>
                     <td>{g.homeAway}</td>
                     <td>{statValueSafe(g, stat)}</td>
