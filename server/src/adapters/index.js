@@ -7,6 +7,7 @@ import { nflverseAdapter } from './nfl/nflverseAdapter.js';
 import { oddsApiAdapter } from './odds/oddsApiAdapter.js';
 import { moviOddsAdapter } from './odds/moviOddsAdapter.js';
 import { bigBallsOddsAdapter } from './odds/bigBallsOddsAdapter.js';
+import { sharpApiAdapter } from './odds/sharpApiAdapter.js';
 import { espnNbaAdapter } from './nba/espnNbaAdapter.js';
 import { espnNflAdapter } from './nfl/espnNflAdapter.js';
 import { sportradarNflAdapter } from './nfl/sportradarNflAdapter.js';
@@ -20,6 +21,7 @@ const oddsCache = {};
 export async function oddsAdapter(sport, date) {
   const cacheKey = sport + '|' + date;
   const providers = [];
+  if (config.sharpApiKey) providers.push(['sharpapi', () => sharpApiAdapter.getProps(sport, date)]);
   if (config.moviOddsKey) providers.push(['movi', () => moviOddsAdapter.getProps(sport, date)]);
   if (config.oddsApiKey) providers.push(['oddsapi', () => oddsApiAdapter.getProps(sport, date)]);
   if (config.bbsApiKey) providers.push(['bbs', () => bigBallsOddsAdapter.getProps(sport, date)]);
