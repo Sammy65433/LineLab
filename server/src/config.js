@@ -31,6 +31,7 @@ export const config = {
   bbsApiKey: process.env.BBS_API_KEY || '',
   bbsNflApiKey: process.env.BBS_NFL_API_KEY || '',
   ninjasApiKey: process.env.NINJAS_API_KEY || '',
+  sportradarNflKey: process.env.SPORTRADAR_NFL_API_KEY || process.env.SPORTradar_NFL_API_KEY || '',
   pythonNbaUrl: process.env.PYTHON_NBA_URL || 'http://localhost:5001',
   moviOddsGroups: process.env.MOVIODDS_GROUPS || '',
   oddsBase: process.env.ODDS_API_BASE || 'https://api.the-odds-api.com/v4',

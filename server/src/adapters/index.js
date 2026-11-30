@@ -9,6 +9,7 @@ import { moviOddsAdapter } from './odds/moviOddsAdapter.js';
 import { bigBallsOddsAdapter } from './odds/bigBallsOddsAdapter.js';
 import { espnNbaAdapter } from './nba/espnNbaAdapter.js';
 import { espnNflAdapter } from './nfl/espnNflAdapter.js';
+import { sportradarNflAdapter } from './nfl/sportradarNflAdapter.js';
 
 export function nbaAdapter() { return espnNbaAdapter; }
 

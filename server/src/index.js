@@ -503,6 +503,7 @@ const appHandler = async (req, res) => {
       const sport = 'NFL';
       const minMinutes = Number(q.minMinutes || config.minSnapsNfl);
       const players = await listPlayers(sport, '');
+
       const injuredSet = new Set(['jalen hurts']); // manual exclusions
       // injury filter
       let injuries = null;
@@ -510,6 +511,7 @@ const appHandler = async (req, res) => {
       const markets = ['passYards','rushYards','recYards','passRushYards','anytimeTD'];
       const rows = [];
       for (const p of players.slice(0, 40)) {
+
         if (injuredSet.has((p.name||'').toLowerCase())) continue;
         if (injuries) { const inf = injuries.byId?.[p.id] || injuries.byName?.[p.name?.toLowerCase()]; if (inf && /out|ir|doubtful/i.test(inf.status)) continue; }
         const logs = await getGameLogs(sport, p.id);
@@ -530,8 +532,10 @@ const appHandler = async (req, res) => {
           // opponent
           let opp = null, homeAway = null;
           try {
-            const sched = await getSchedule(sport, new Date().toISOString().slice(0,10));
-            const g = (sched||[]).find(x => x.homeTeam === p.team || x.awayTeam === p.team);
+            const dates = Array.from({length:7}, (_,i) => { const d = new Date(); d.setDate(d.getDate()+i); return d.toISOString().slice(0,10); });
+            const allGames = [];
+            for (const dt of dates) { const sched = await getSchedule(sport, dt); if (sched) allGames.push(...sched); }
+            const g = allGames.find(x => x.homeTeam === p.team || x.awayTeam === p.team);
             if (g) { opp = g.homeTeam === p.team ? g.awayTeam : g.homeTeam; homeAway = g.homeTeam === p.team ? 'home' : 'away'; }
           } catch {}
           rows.push({ playerId: p.id, playerName: p.name, team: p.team, position: p.position, stat, avg: Number(avg.toFixed(1)), line, hitRate: hr, opponent: opp, homeAway });
