@@ -11,7 +11,7 @@ const DEFAULT_LINES = {
 function fmtDate(d) { if (!d) return ''; const dt = new Date(d + 'T12:00:00'); return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
 const STAT_LABEL = {
   points:'Points', rebounds:'Rebounds', assists:'Assists', pra:'PRA',
-  passYards:'Pass Yards', rushYards:'Rush Yards', recYards:'Rec Yards', passRushYards:'Pass+Rush Yards',
+  passYards:'Pass Yards', rushYards:'Rush Yards', recYards:'Rec Yards', passRushYards:'Pass+Rush Yards', rushRecYards:'Rush+Rec Yards', anytimeTD:'Anytime TD',
 };
 
 function HitBadge({ pct }) {
@@ -77,6 +77,7 @@ export default function App() {
           <button className={view==='player'?'active':''} onClick={()=>setView('player')}>🏀 Player</button>
           <button className={view==='teams'?'active':''} onClick={()=>setView('teams')}>👥 Teams</button>
           <button className={view==='notes'?'active':''} onClick={()=>setView('notes')}>📝 Notes</button>
+          <button className={view==='kalshi'?'active':''} onClick={()=>setView('kalshi')}>📈 Kalshi</button>
           <button onClick={()=>setShowTour(true)}>🗺️ Tour</button>
         </nav>
       </aside>
@@ -517,7 +518,8 @@ function BoardPage({ sport: sportProp }) {
   useEffect(() => {
     api.recommendedPra('NBA', 'week', 15).then(setWeeklyPra).catch(()=>{});
     api.recommendedNfl(10).then(setNflPra).catch(()=>{});
-  }, []);
+    api.trending(sport, stat || (sport==='NBA'?'points':'passYards'), 15).then(setTrending).catch(()=>{});
+  }, [sport, stat]);
 
   return (
     <div>
@@ -611,22 +613,8 @@ function BoardPage({ sport: sportProp }) {
               <div className="card" key={i}>
                 <div style={{fontWeight:700}}>{e.playerName} — {STAT_LABEL[e.stat]} {e.line}+</div>
                 <div className="muted">Odds {e.overOdds} | EV ${e.ev.toFixed(2)} per $100 | Edge {(e.edge*100).toFixed(1)}%</div>
-                <div className="muted">Model prob {(e.prediction.probability*100).toFixed(1)}% vs implied {(e.impliedProb*100).toFixed(1)}%</div>
-                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {data && data.entries && data.entries.filter(e=>e.ev>0).length > 0 && (
-        <div className="panel">
-          <h3>💰 +EV Bets (positive expected value)</h3>
-          <div className="grid">
-            {data.entries.filter(e=>e.ev>0).slice(0,6).map((e,i) => (
-              <div className="card" key={i}>
-                <div style={{fontWeight:700}}>{e.playerName} — {STAT_LABEL[e.stat]} {e.line}+</div>
-                <div className="muted">Odds {e.overOdds} | EV ${e.ev.toFixed(2)} per $100 | Edge {(e.edge*100).toFixed(1)}%</div>
-                <div className="muted">Model prob {(e.prediction.probability*100).toFixed(1)}% vs implied {(e.impliedProb*100).toFixed(1)}%</div>
+                <div className="muted">Our guess: {(e.prediction.probability*100).toFixed(0)}% chance to win | Sportsbook thinks: {(e.impliedProb*100).toFixed(0)}%</div>
+                <div className="muted" style={{fontSize:11,marginTop:4}}>💡 EV = how much money you'd make on average if you bet $100 over and over. Positive = good deal. Edge = our chance minus the sportsbook's chance.</div>
                 <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
               </div>
             ))}
@@ -649,7 +637,7 @@ function BoardPage({ sport: sportProp }) {
                 <thead>
                   <tr>
                     <th>Sport</th><th>Player</th><th>Stat</th><th>Line</th><th>Odds</th>
-                    <th>Hit rate</th><th>Proj</th><th>Prob</th><th>Edge</th><th>EV ($100)</th>
+                    <th>Hit rate</th><th>Proj</th><th>Prob</th><th>Edge</th><th>EV ($100)</th><th>Book</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -879,6 +867,56 @@ function NotesPage() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+
+function KalshiPage() {
+  const [sport, setSport] = useState('NBA');
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const load = async () => {
+    setLoading(true);
+    try {
+      const r = await fetch('/api/kalshi?sport=' + sport);
+      const d = await r.json();
+      setData(d);
+    } catch (e) { setData({ error: String(e) }); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { load(); }, [sport]);
+  return (
+    <div className="panel">
+      <h3>📈 Kalshi Prediction Markets</h3>
+      <div className="row" style={{marginBottom:8}}>
+        <label>Sport</label>
+        <select value={sport} onChange={e=>setSport(e.target.value)}>
+          <option value="NBA">NBA</option>
+          <option value="NFL">NFL</option>
+          <option value="ALL">All</option>
+        </select>
+        <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
+      </div>
+      {data && data.markets && (
+        <table>
+          <thead><tr><th>Sport</th><th>Market</th><th>Yes Bid</th><th>Yes Ask</th><th>Last</th><th>Closes</th></tr></thead>
+          <tbody>
+            {data.markets.map((m,i) => (
+              <tr key={i}>
+                <td>{m.sport}</td>
+                <td>{m.title}</td>
+                <td>{m.yesBid}</td>
+                <td>{m.yesAsk}</td>
+                <td>{m.lastPrice}</td>
+                <td style={{fontSize:11}}>{m.closeTime ? new Date(m.closeTime).toLocaleString() : '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {data && data.error && <div className="warn">{data.error}</div>}
+      <div className="warn" style={{marginTop:8}}>Kalshi prices are market-implied probabilities. Estimated, not guaranteed.</div>
     </div>
   );
 }

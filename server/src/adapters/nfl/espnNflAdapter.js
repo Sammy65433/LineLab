@@ -41,7 +41,7 @@ async function getTeamEspnIds() {
   return teamEspnIds;
 }
 
-const cache = { players: null, logs: null, logsAt: 0 };
+const cache = { players: null, logs: null, logsAt: 0, realLogs: null, realLogsAt: 0 };
 const LOG_TTL = 30 * 60e3;
 
 async function loadPlayers() {
@@ -75,7 +75,7 @@ async function loadPlayers() {
 const toInt = (v) => parseInt(v, 10) || 0;
 const attFrom = (v) => { const p = String(v ?? '').split('/'); return p.length > 1 ? (parseInt(p[1], 10) || 0) : (parseInt(v, 10) || 0); };
 
-async function loadLogs() {
+async function loadRealLogs() {
   if (cache.logs && Date.now() - cache.logsAt < LOG_TTL) return cache.logs;
   const ids = await getTeamEspnIds();
   if (!ids || Object.keys(ids).length === 0) {
@@ -84,7 +84,7 @@ async function loadLogs() {
     const all = await loadPlayers();
     const logs = {};
     for (const p of all) logs[p.id] = await nflMockAdapter.getGameLogs(p.id);
-    cache.logs = logs; cache.logsAt = Date.now();
+    cache.realLogs = logs; cache.realLogsAt = Date.now();
     return logs;
   }
   const teams = NFL_TEAMS;
@@ -160,7 +160,7 @@ async function loadLogs() {
       logs[p.id] = generateLogs(pseudo);
     }
   }
-  cache.logs = logs; cache.logsAt = Date.now();
+  cache.realLogs = logs; cache.realLogsAt = Date.now();
   return logs;
 }
 

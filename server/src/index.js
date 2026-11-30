@@ -292,7 +292,7 @@ const appHandler = async (req, res) => {
           }
           entries.push({
             sport: sp, date, gameId: prop.gameId, playerId: prop.playerId, playerName: prop.playerName,
-            team: prop.team, market: prop.market, stat: statKey, line: prop.line, overOdds: prop.overOdds,
+            team: prop.team, market: prop.market, stat: statKey, line: prop.line, overOdds: prop.overOdds, book: prop.book || prop.source || 'MockBook',
             generated: prop.generated || false,
             hitRate: hr, window: `L${window}`,
             prediction: pred, edge, impliedProb: imp, ev, evRoi,
@@ -609,29 +609,31 @@ const appHandler = async (req, res) => {
       const sport = (q.sport || 'NBA').toUpperCase();
       const date = new Date().toISOString().slice(0,10);
       const n = Number(q.n || 6);
-      // reuse board logic by fetching props
       const props = await getOddsProps(sport, date);
-      // get logs for each player and compute edge
+      const players = await listPlayers(sport, '');
+      const norm = s => (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z ]/g,'').replace(/\b(jr|sr|ii|iii|iv)\b/g,'').replace(/\s+/g,' ').trim();
+      const idByName = Object.fromEntries(players.map(p => [norm(p.name), p.id]));
+      const logsByPlayer = {};
+      for (const p of players) { logsByPlayer[p.id] = await getGameLogs(sport, p.id); }
+      let allLogs = [];
+      for (const p of players) allLogs = allLogs.concat(logsByPlayer[p.id] || []);
+      const { total } = computeDefenseRanks(allLogs, 'points');
       const entries = [];
       for (const prop of (props||[])) {
-        const logs = await getGameLogs(sport, prop.playerId).catch(()=>[]);
+        const pid = logsByPlayer[prop.playerId] ? prop.playerId : idByName[norm(prop.playerName)];
+        const logs = logsByPlayer[pid] || [];
         if (!logs || !logs.length) continue;
         const minMinutes = sport==='NBA'?config.minMinutesNba:config.minSnapsNfl;
         const marketToStat = { points:'points', rebounds:'rebounds', assists:'assists', pra:'pra', passYards:'passYards', rushYards:'rushYards', recYards:'recYards', passRushYards:'passRushYards' };
         const statKey = marketToStat[prop.market] || prop.market;
         const hr = hitRate(logs, statKey, prop.line, 10, minMinutes);
-        const players = await listPlayers(sport, '');
-        let allLogs = [];
-        for (const pl of players) { const gl = await getGameLogs(sport, pl.id); allLogs = allLogs.concat(gl); }
-        const { total } = computeDefenseRanks(allLogs, statKey);
         const pred = predictOver({ games: logs, stat: statKey, line: prop.line, minThreshold: minMinutes, opponentRank: Math.round(total/2), totalTeams: total, homeAway: 'home', h2hGamesList: [] });
         const imp = impliedProbability(prop.overOdds);
         const edge = imp !== null ? pred.probability - imp : 0;
-        entries.push({ ...prop, stat: statKey, hitRate: hr, prediction: pred, edge, impliedProb: imp });
+        entries.push({ ...prop, playerId: pid, playerName: prop.playerName, stat: statKey, hitRate: hr, prediction: pred, edge, impliedProb: imp });
       }
       entries.sort((a,b) => (b.edge||0) - (a.edge||0));
       const legs = entries.slice(0, n);
-      // combined probability (independent) and payout
       const combinedProb = legs.reduce((a,e) => a * (e.prediction?.probability || 0.5), 1);
       const combinedOdds = legs.reduce((a,e) => a * (e.overOdds > 0 ? (e.overOdds/100+1) : (100/Math.abs(e.overOdds)+1)), 1);
       send(res, 200, { sport, date, n, legs, combinedProb: Number(combinedProb.toFixed(4)), combinedDecimalOdds: Number(combinedOdds.toFixed(2)), disclaimer: 'Estimated, not guaranteed' });
@@ -656,6 +658,33 @@ const appHandler = async (req, res) => {
         const data = await r.json();
         send(res, r.status, data);
       } catch (e) { send(res, 500, { error: String(e) }); }
+      return;
+    }
+
+    // Kalshi prediction markets (public, no auth)
+    if (path === '/api/kalshi') {
+      const sport = (q.sport || 'ALL').toUpperCase();
+      const series = sport === 'NFL' ? ['KXNFLGAME'] : sport === 'NBA' ? ['KXNBAGAME'] : ['KXNBAGAME','KXNFLGAME'];
+      const out = [];
+      for (const st of series) {
+        try {
+          const r = await fetch(`https://api.elections.kalshi.com/trade-api/v2/markets?series_ticker=${st}&status=open&limit=60`);
+          const d = await r.json();
+          for (const m of (d.markets || [])) {
+            out.push({
+              sport: st.includes('NFL') ? 'NFL' : 'NBA',
+              ticker: m.ticker,
+              title: m.title,
+              yesBid: m.yes_bid_dollars,
+              yesAsk: m.yes_ask_dollars,
+              lastPrice: m.last_price_dollars,
+              closeTime: m.close_time,
+              volume: m.volume,
+            });
+          }
+        } catch (e) { console.error('kalshi err', e.message); }
+      }
+      send(res, 200, { sport, count: out.length, markets: out });
       return;
     }
 
