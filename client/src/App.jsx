@@ -290,12 +290,13 @@ function PlayerPage({ sport: sportProp }) {
                 const below = v < line;
                 return (
                   <div key={i} style={{display:'flex',flexDirection:'column',alignItems:'center'}}>
-                    <div className="bar" style={{height: h + 'px', background: below ? 'var(--red)' : 'var(--blue)'}}>
+                    <div className="bar" style={{height: h + 'px', background: below ? 'linear-gradient(180deg,#ef4444,#991b1b)' : 'linear-gradient(180deg,#6366f1,#4338ca)', position:'relative' }}>
+                      <div style={{position:'absolute',top:-14,left:'50%',transform:'translateX(-50%)',fontSize:9,color:'var(--text)',fontWeight:600}}>{v}</div>
                       {i === chartGames.length-1 && (
                         <div className="bar-line" style={{top: Math.max(0,lineTop)+'px'}} />
                       )}
                     </div>
-                    <div className="muted" style={{fontSize:9,marginTop:2}}>{g.date.slice(5)}</div>
+                    <div className="muted" style={{fontSize:9,marginTop:2}}>{fmtDate(g.date)}</div>
                   </div>
                 );
               })}
