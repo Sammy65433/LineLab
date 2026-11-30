@@ -256,6 +256,29 @@ function PlayerPage({ sport: sportProp }) {
               })}
             </div>
             <div className="muted">Amber line = selected threshold. Red bars = under line.</div>
+            <table style={{marginTop:12}}>
+              <thead>
+                <tr><th>Date</th><th>Opp</th><th>HA</th><th>{STAT_LABEL[stat]}</th><th>Min</th></tr>
+              </thead>
+              <tbody>
+                {logs.slice(0,15).map((g,i) => (
+                  <tr key={i}>
+                    <td>{g.date}</td>
+                    <td>{g.opponent}</td>
+                    <td>{g.homeAway}</td>
+                    <td>{statValueSafe(g, stat)}</td>
+                    <td>{g.minutes ?? g.snaps}</td>
+                  </tr>
+                ))}
+                {logs.length > 0 && (
+                  <tr>
+                    <td colSpan={3}><strong>Avg (L{Math.min(15,logs.length)})</strong></td>
+                    <td><strong>{(logs.slice(0,15).reduce((a,g)=>a+statValueSafe(g,stat),0)/Math.min(15,logs.length)).toFixed(1)}</strong></td>
+                    <td></td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
 
           <div className="panel">
