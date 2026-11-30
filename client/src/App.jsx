@@ -211,6 +211,9 @@ function PlayerPage({ sport: sportProp }) {
       {playerId && (teamCode) && (
         <div className="panel">
           <div className="row">
+            {players.find(p=>p.id===playerId)?.headshot && (
+              <img src={players.find(p=>p.id===playerId).headshot} alt="" style={{width:64,height:64,borderRadius:8,objectFit:'cover'}} />
+            )}
             <div className="card"><div className="muted">Team</div><div style={{fontWeight:700}}>{teamCode}</div></div>
             {nextGame && nextGame.game && (
               <div className="card"><div className="muted">Next game</div><div style={{fontWeight:700}}>{nextGame.homeAway === 'home' ? 'vs' : '@'} {nextGame.opponent}</div></div>
@@ -517,70 +520,7 @@ function BoardPage({ sport: sportProp }) {
 
         </div>
       </div>
-      {sport !== 'NFL' && dailyPra && dailyPra.sport !== 'NFL' && dailyPra.recommended && dailyPra.recommended.length > 0 && (
-        <div className="panel">
-          <h3>Recommended PRA picks for today</h3>
-          <div className="grid">
-            {dailyPra.recommended.map((rp,i) => (
-              <div className="card" key={i}>
-                <div style={{fontWeight:700}}>{rp.playerName} ({rp.team}) — PRA {rp.line}+{rp.opponent ? ` vs ${rp.opponent}` : ''}{rp.homeAway ? ` (${rp.homeAway})` : ''}</div>
-                <div className="muted">Avg PRA {rp.avgPra} in {rp.avgMinutes} MPG | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
-                <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
-                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {sport !== 'NBA' && nflPra && nflPra.recommended && nflPra.recommended.length > 0 && (
-        <div className="panel">
-          <h3>NFL recommended props (pass/rush/rec)</h3>
-          <div className="grid">
-            {nflPra.recommended.map((rp,i) => (
-              <div className="card" key={i}>
-                <div style={{fontWeight:700}}>{rp.playerName} ({rp.team}) — {STAT_LABEL[rp.stat]} {rp.line}+{rp.opponent ? ` vs ${rp.opponent}` : ''}</div>
-                <div className="muted">Avg {rp.avg} | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
-                <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
-                {rp.injury && <div className="warn">Injury: {rp.injury.status}</div>}
-                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {weeklyPra && weeklyPra.recommended && weeklyPra.recommended.length > 0 && (
-        <div className="panel">
-          <h3>Weekly PRA watchlist (top by season PRA)</h3>
-          <div className="grid">
-            {weeklyPra.recommended.map((rp,i) => (
-              <div className="card" key={i}>
-                <div style={{fontWeight:700}}>{rp.playerName} ({rp.team}) — PRA {rp.line}+{rp.opponent ? ` vs ${rp.opponent}` : ''}{rp.homeAway ? ` (${rp.homeAway})` : ''}</div>
-                <div className="muted">Avg PRA {rp.avgPra} in {rp.avgMinutes} MPG | Hit rate {(rp.hitRate.pct*100).toFixed(0)}%</div>
-                <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
-                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
       {err && <div className="warn">Live data error: {err}</div>}
-      {data && data.recommendedPRA && data.recommendedPRA.length > 0 && (
-        <div className="panel">
-          <h3>Recommended PRA picks for today</h3>
-          <div className="grid">
-            {data.recommendedPRA.map((rp,i) => (
-              <div className="card" key={i}>
-                <div style={{fontWeight:700}}>{rp.playerName} — PRA {rp.line}+</div>
-                <div className="muted">Proj {rp.projected} | Hit rate {(rp.hitRate.pct*100).toFixed(0)}% | Edge {rp.edge !== null ? (rp.edge*100).toFixed(1)+'%' : 'n/a'}</div>
-                <div style={{marginTop:6,fontSize:13}}>{rp.reason}</div>
-                {rp.injury && <div className="warn">Injury: {rp.injury.status}</div>}
-                <div className="warn" style={{marginTop:4}}>Estimated, not guaranteed</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {data && (
         <div className="panel">
           <div className="muted">{data.count} props</div>

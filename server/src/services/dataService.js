@@ -21,9 +21,9 @@ export async function listPlayers(sport, q='') {
     }
   }
   for (const p of players) {
-    db.prepare(`INSERT INTO players(id,sport,name,team,position,active) VALUES(?,?,?,?,?,1)
-      ON CONFLICT(id) DO UPDATE SET name=excluded.name, team=excluded.team, position=excluded.position`)
-      .run(p.id, sport, p.name, p.team, p.position);
+    db.prepare(`INSERT INTO players(id,sport,name,team,position,headshot,active) VALUES(?,?,?,?,?,?,1)
+      ON CONFLICT(id) DO UPDATE SET name=excluded.name, team=excluded.team, position=excluded.position, headshot=excluded.headshot`)
+      .run(p.id, sport, p.name, p.team, p.position, p.headshot || null);
   }
   if (q) {
     return players.filter(p => p.name.toLowerCase().includes(q.toLowerCase()) || (p.team||'').toLowerCase().includes(q.toLowerCase()));
@@ -37,12 +37,12 @@ export async function getPlayer(sport, id) {
   try { p = await a.getPlayer(id); } catch { p = null; }
   if (!p) { const m = sport==='NBA' ? (await import('../adapters/nba/mockNbaAdapter.js')).nbaMockAdapter : (await import('../adapters/nfl/mockNflAdapter.js')).nflMockAdapter; p = await m.getPlayer(id); }
   if (p) {
-    db.prepare(`INSERT INTO players(id,sport,name,team,position,active) VALUES(?,?,?,?,?,1)
-      ON CONFLICT(id) DO UPDATE SET name=excluded.name, team=excluded.team, position=excluded.position`)
-      .run(p.id, sport, p.name, p.team, p.position);
+    db.prepare(`INSERT INTO players(id,sport,name,team,position,headshot,active) VALUES(?,?,?,?,?,?,1)
+      ON CONFLICT(id) DO UPDATE SET name=excluded.name, team=excluded.team, position=excluded.position, headshot=excluded.headshot`)
+      .run(p.id, sport, p.name, p.team, p.position, p.headshot || null);
   }
   const row = db.prepare('SELECT * FROM players WHERE id=?').get(id);
-  return row ? {id:row.id, sport:row.sport, name:row.name, team:row.team, position:row.position} : p;
+  return row ? {id:row.id, sport:row.sport, name:row.name, team:row.team, position:row.position, headshot:row.headshot} : p;
 }
 
 export async function getGameLogs(sport, playerId) {

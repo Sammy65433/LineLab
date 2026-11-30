@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS players (
   name TEXT NOT NULL,
   team TEXT,
   position TEXT,
+  headshot TEXT,
   active INTEGER DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS games (
@@ -76,6 +77,7 @@ CREATE TABLE IF NOT EXISTS teams (
 `;
 
 db.exec(schema);
+try { db.exec('ALTER TABLE players ADD COLUMN headshot TEXT'); } catch {}
 
 export function nowIso() { return new Date().toISOString(); }
 

@@ -85,6 +85,7 @@ async function loadPlayers() {
         name: a.fullName || a.displayName,
         team: t.abbr,
         position: a.position?.abbreviation || a.position?.name || '',
+        headshot: a.headshot?.href || a.headshot?.url || null,
       }));
     });
     const players = rosters.flat();
