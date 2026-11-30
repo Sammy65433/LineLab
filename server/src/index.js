@@ -573,7 +573,7 @@ if (process.env.VERCEL !== '1') {
   const server = http.createServer(appHandler);
   server.listen(config.port, () => {
     console.log(`LineLab server listening on http://localhost:${config.port}`);
-    espnNbaAdapter.warm().then(st => console.log('ESPN ready', st)).catch(e => console.error('ESPN WARM FAILED:', e.message));
+    if (process.env.VERCEL !== '1') espnNbaAdapter.warm().then(st => console.log('ESPN ready', st)).catch(e => console.error('ESPN WARM FAILED:', e.message));
   });
 }
 

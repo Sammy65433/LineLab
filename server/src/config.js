@@ -21,7 +21,7 @@ loadEnv();
 
 export const config = {
   port: Number(process.env.PORT || 4000),
-  dbPath: process.env.DB_PATH || '../data/linelab.db',
+  dbPath: process.env.DB_PATH || (process.env.VERCEL ? '/tmp/linelab.db' : '../data/linelab.db'),
   minMinutesNba: Number(process.env.MIN_MINUTES_NBA || 15),
   minSnapsNfl: Number(process.env.MIN_MINUTES_NFL_SNAPS || 10),
   refreshMinutes: Number(process.env.REFRESH_INTERVAL_MINUTES || 360),
