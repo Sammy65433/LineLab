@@ -674,7 +674,7 @@ function BoardPage({ sport: sportProp }) {
                               <td>{e.prediction.projected}</td>
                               <td>{(e.prediction.probability*100).toFixed(1)}%</td>
                               <td className={e.edge>0?'value-pos':'value-neg'}>{e.edge !== null ? (e.edge*100).toFixed(1)+'%' : '-'}</td>
-                              <td className={e.ev>0?'value-pos':'value-neg'}>{e.ev !== null ? '$'+e.ev.toFixed(2) : '-'}</td>
+                              <td className={e.ev>0?'value-pos':'value-neg'}>{e.ev != null ? '$'+e.ev.toFixed(2) : '-'}</td>
                             </tr>
                           ))}
                         </React.Fragment>
