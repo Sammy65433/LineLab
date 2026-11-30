@@ -76,7 +76,7 @@ const toInt = (v) => parseInt(v, 10) || 0;
 const attFrom = (v) => { const p = String(v ?? '').split('/'); return p.length > 1 ? (parseInt(p[1], 10) || 0) : (parseInt(v, 10) || 0); };
 
 async function loadRealLogs() {
-  if (cache.logs && Date.now() - cache.logsAt < LOG_TTL) return cache.logs;
+  if (cache.realLogs && Date.now() - cache.realLogsAt < LOG_TTL) return cache.realLogs;
   const ids = await getTeamEspnIds();
   if (!ids || Object.keys(ids).length === 0) {
     const { nflMockAdapter } = await import('./mockNflAdapter.js');
