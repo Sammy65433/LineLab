@@ -21,6 +21,7 @@ function HitBadge({ pct }) {
 
 export default function App() {
   const [showWelcome, setShowWelcome] = useState(true);
+  const [showTour, setShowTour] = useState(false);
   const [sport, setSport] = useState('NBA');
   const [view, setView] = useState('board');
   useEffect(() => { setView('board'); }, [sport]);
@@ -36,6 +37,23 @@ export default function App() {
             Enter LineLab
           </button>
           <div style={{marginTop:24,fontSize:12,color:'#64748b'}}>Data source: ESPN live · Estimated, not guaranteed</div>
+        </div>
+      </div>
+    );
+  }
+  if (showTour) {
+    return (
+      <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.8)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:9999}}>
+        <div style={{background:'var(--panel)',borderRadius:16,padding:32,maxWidth:500,color:'var(--text)'}}>
+          <h2>Quick Tour</h2>
+          <ol style={{lineHeight:2}}>
+            <li><strong>Sidebar:</strong> Switch between NBA/NFL and views (Daily Board, Player, Teams).</li>
+            <li><strong>Daily Board:</strong> Browse props grouped by sport and team. Sort by hit rate or edge.</li>
+            <li><strong>Player:</strong> Pick a player, stat, and alternate lines. See hit rates, game log, opponent splits, and predictions.</li>
+            <li><strong>Teams:</strong> View top players by minutes with PPG/RPG/APG/PRA and team offense/defense ranks.</li>
+            <li><strong>Predictions:</strong> Enter a line and get projected stat + over probability. Positive edge = value.</li>
+          </ol>
+          <button onClick={()=>setShowTour(false)} style={{marginTop:16,padding:'8px 20px',borderRadius:8,border:'none',background:'linear-gradient(90deg,#6366f1,#8b5cf6)',color:'#fff',cursor:'pointer'}}>Close</button>
         </div>
       </div>
     );
@@ -58,6 +76,7 @@ export default function App() {
           <button className={view==='board'?'active':''} onClick={()=>setView('board')}>📊 Daily Board</button>
           <button className={view==='player'?'active':''} onClick={()=>setView('player')}>🏀 Player</button>
           <button className={view==='teams'?'active':''} onClick={()=>setView('teams')}>👥 Teams</button>
+          <button onClick={()=>setShowTour(true)}>🗺️ Tour</button>
         </nav>
       </aside>
       <main style={{flex:1,minWidth:0}}>
@@ -73,6 +92,7 @@ function PlayerPage({ sport: sportProp }) {
   const [query, setQuery] = useState('');
   const [players, setPlayers] = useState([]);
   const [playerId, setPlayerId] = useState('');
+  const [teamFilter, setTeamFilter] = useState('');
   const [stat, setStat] = useState('points');
   const [minMinutes, setMinMinutes] = useState(15);
   const [teamCode, setTeamCode] = useState('');
@@ -171,9 +191,13 @@ function PlayerPage({ sport: sportProp }) {
           </select>
           <label>Player</label>
           <input placeholder="search" value={query} onChange={e=>setQuery(e.target.value)} />
+          <select value={teamFilter} onChange={e=>setTeamFilter(e.target.value)}>
+            <option value="">All teams</option>
+            {[...new Set(players.map(p=>p.team))].sort().map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
           <select value={playerId} onChange={e=>setPlayerId(e.target.value)}>
             <option value="">-- select --</option>
-            {players.map(p => <option key={p.id} value={p.id}>{p.name} ({p.team})</option>)}
+            {players.filter(p => !teamFilter || p.team === teamFilter).map(p => <option key={p.id} value={p.id}>{p.name} ({p.team})</option>)}
           </select>
           <label>Stat</label>
           <select value={stat} onChange={e=>{setStat(e.target.value); setLines(DEFAULT_LINES[e.target.value] || lines);}}>
