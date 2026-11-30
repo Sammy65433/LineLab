@@ -325,8 +325,11 @@ const appHandler = async (req, res) => {
       const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
       const a = sport === 'NBA' ? nbaAdapter() : nflAdapter();
       let players = null;
-      if (typeof a.getRoster === 'function') players = await a.getRoster(team);
+      if (typeof a.getRoster === 'function') { try { players = await a.getRoster(team); console.error('ROSTER DEBUG:', sport, team, 'players:', players?.length); } catch(e) { console.error('ROSTER ERR:', e.message); players = null; } }
       if (!players) players = (await listPlayers(sport, '')).filter(p => p.team === team);
+      for (const p of players) {
+        db.prepare(`INSERT INTO players(id,sport,name,team,position,active) VALUES(?,?,?,?,?,1) ON CONFLICT(id) DO UPDATE SET name=excluded.name, team=excluded.team, position=excluded.position`).run(p.id, sport, p.name, p.team, p.position);
+      }
       let injuries = null;
       try { if (typeof a.getInjuries === 'function') injuries = await a.getInjuries(); } catch {}
       const rows = [];
@@ -446,7 +449,7 @@ const appHandler = async (req, res) => {
       if (teamsToday.size) players = players.filter(p => teamsToday.has(p.team));
       if (players.length < 5) players = (await listPlayers(sport, '')).slice(0, 40);
       players = players.slice(0, 40);
-      const rows = [];
+      let rows = [];
       for (const p of players) {
         const logs = await getGameLogs(sport, p.id);
         const elig = eligibleGames(logs, minMinutes);

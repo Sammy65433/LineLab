@@ -8,14 +8,11 @@ import { oddsApiAdapter } from './odds/oddsApiAdapter.js';
 import { moviOddsAdapter } from './odds/moviOddsAdapter.js';
 import { bigBallsOddsAdapter } from './odds/bigBallsOddsAdapter.js';
 import { espnNbaAdapter } from './nba/espnNbaAdapter.js';
+import { espnNflAdapter } from './nfl/espnNflAdapter.js';
 
 export function nbaAdapter() { return espnNbaAdapter; }
 
-export function nflAdapter() {
-  if (process.env.NINJAS_API_KEY || config.ninjasApiKey) return ninjasNflAdapter;
-  if (!config.useMock) return nflverseAdapter;
-  return nflMockAdapter;
-}
+export function nflAdapter() { return espnNflAdapter; }
 
 // Returns only real, non-generated lines. Empty array if no provider has any.
 export async function oddsAdapter(sport, date) {

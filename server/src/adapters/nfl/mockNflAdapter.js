@@ -1,3 +1,4 @@
+import { NFL_ROSTERS } from '../../data/nflRosters.js';
 const TEAMS = [
   {id:'ARI',name:'Arizona Cardinals',abbr:'ARI'},{id:'ATL',name:'Atlanta Falcons',abbr:'ATL'},
   {id:'BAL',name:'Baltimore Ravens',abbr:'BAL'},{id:'BUF',name:'Buffalo Bills',abbr:'BUF'},
@@ -17,44 +18,12 @@ const TEAMS = [
   {id:'TEN',name:'Tennessee Titans',abbr:'TEN'},{id:'WAS',name:'Washington Commanders',abbr:'WAS'},
 ];
 
-const CURATED = [
-  {id:'nfl-mahomes',name:'Patrick Mahomes',team:'KC',position:'QB',type:'QB',base:{pass:285,rush:20,snaps:65}},
-  {id:'nfl-allen',name:'Josh Allen',team:'BUF',position:'QB',type:'QB',base:{pass:260,rush:45,snaps:65}},
-  {id:'nfl-hurts',name:'Jalen Hurts',team:'PHI',position:'QB',type:'QB',base:{pass:240,rush:50,snaps:65}},
-  {id:'nfl-burrow',name:'Joe Burrow',team:'CIN',position:'QB',type:'QB',base:{pass:290,rush:10,snaps:65}},
-  {id:'nfl-cmc',name:'Christian McCaffrey',team:'SF',position:'RB',type:'RB',base:{rush:85,rec:45,snaps:55}},
-  {id:'nfl-henry',name:'Derrick Henry',team:'BAL',position:'RB',type:'RB',base:{rush:95,rec:15,snaps:45}},
-  {id:'nfl-saquon',name:'Saquon Barkley',team:'PHI',position:'RB',type:'RB',base:{rush:90,rec:30,snaps:50}},
-  {id:'nfl-jefferson',name:'Justin Jefferson',team:'MIN',position:'WR',type:'WR',base:{rec:95,snaps:60}},
-  {id:'nfl-tyreek',name:'Tyreek Hill',team:'MIA',position:'WR',type:'WR',base:{rec:85,snaps:55}},
-  {id:'nfl-cee',name:'CeeDee Lamb',team:'DAL',position:'WR',type:'WR',base:{rec:90,snaps:60}},
-];
-
-const FIRST = ['Patrick','Josh','Joe','Jalen','Christian','Derrick','Saquon','Justin','Tyreek','CeeDee','Travis','Stefon','Davante','Cooper','Amon-Ra','Ja\'Marr','Garrett','Micah','Nick','T.J.','Myles','Maxx','Chris','Trent','Lamar','Aaron','Justin','Jordan','Bryce','C.J.'];
-const LAST = ['Mahomes','Allen','Burrow','Hurts','McCaffrey','Henry','Barkley','Jefferson','Hill','Lamb','Kelce','Diggs','Adams','Kupp','St. Brown','Chase','Wilson','Parsons','Bosa','Watt','Garrett','Crosby','Jones','Williams','Jackson','Rodgers','Herbert','Love','Young','Stroud'];
-
-function baseForType(type, i) {
-  if (type==='QB') return {pass:230 + i*10, rush:15 + i*5, snaps:62};
-  if (type==='RB') return {rush:70 + i*5, rec:25 + i*3, snaps:48};
-  if (type==='WR') return {rec:70 + i*5, snaps:55};
-  return {rec:40, snaps:40};
+const PLAYERS = [];
+for (const [team, roster] of Object.entries(NFL_ROSTERS)) {
+  roster.forEach((r, i) => {
+    PLAYERS.push({ id: `nfl-${team.toLowerCase()}-${i}`, name: r.name, team, position: r.pos, type: r.type, base: r.base });
+  });
 }
-
-const curatedTeams = new Set(CURATED.map(p=>p.team));
-const SYNTHETIC = [];
-let idx = 0;
-for (const t of TEAMS) {
-  if (curatedTeams.has(t.id)) continue;
-  const types = ['QB','RB','RB','WR','WR'];
-  for (let i=0;i<5;i++) {
-    const type = types[i];
-    const pos = type;
-    const name = `${FIRST[(idx*3)%FIRST.length]} ${LAST[(idx*5)%LAST.length]}`;
-    idx++;
-    SYNTHETIC.push({ id:`nfl-${t.id.toLowerCase()}-${i}`, name, team:t.id, position:pos, type, base: baseForType(type, i) });
-  }
-}
-const PLAYERS = CURATED.concat(SYNTHETIC);
 
 function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
 
