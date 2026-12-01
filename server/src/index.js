@@ -481,7 +481,7 @@ const appHandler = async (req, res) => {
       const sport = (q.sport || 'NBA').toUpperCase();
       const period = q.period || 'week';
       const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
-      const players = await listPlayers(sport, '');
+      const players = (await listPlayers(sport, '')).slice(0, 20);
       let rows = [];
       for (const p of players) {
         const logs = await getGameLogs(sport, p.id);
@@ -529,7 +529,7 @@ const appHandler = async (req, res) => {
       const allGames = [];
       for (const dt of dates) { const sched = await getSchedule(sport, dt); if (sched) allGames.push(...sched); }
       const teamsPlaying = new Set(allGames.flatMap(g => [g.homeTeam, g.awayTeam]));
-      let players = await listPlayers(sport, '');
+      let players = (await listPlayers(sport, '')).slice(0, 40);
       if (teamsPlaying.size > 0) players = players.filter(p => teamsPlaying.has(p.team));
       if (players.length < 20) players = (await listPlayers(sport, '')).slice(0, 100);
       const injuredSet = new Set(['jalen hurts']); // manual exclusions
