@@ -338,7 +338,7 @@ const appHandler = async (req, res) => {
       const bestPicks = pool.slice(0, 5).map(e => ({ playerName: e.playerName, sport: e.sport, stat: e.stat, line: e.line, edge: e.edge, hitRate: e.hitRate, reason: e.reason }));
       const praPool = entries.filter(e => e.stat === 'pra');
       const recommendedPRA = (praPool.length ? praPool : entries).slice(0, 5).map(e => ({ playerName: e.playerName, sport: e.sport, stat: e.stat, line: e.line, edge: e.edge, hitRate: e.hitRate, projected: e.prediction.projected, reason: e.reason }));
-      sendCached(res, 200, { date, sport, stat, minHitRate, window, sort, count: entries.length, entries, bestPicks, recommendedPRA }, 'board|' + sport + '|' + date + '|' + stat + '|' + minHitRate + '|' + window + '|' + sort + '|' + (gameId || ''));
+      sendCached(res, 200, { date, sport, stat, minHitRate, window, sort, count: entries.length, entries, bestPicks, recommendedPRA }, '/api/board?sport=' + sport + '&date=' + date + '&stat=' + (stat || '') + '&minHitRate=' + minHitRate + '&window=' + window + '&sort=' + sort + '&gameId=' + (gameId || ''));
       return;
     }
 
@@ -407,7 +407,7 @@ const appHandler = async (req, res) => {
       }
       entries.sort((a,b) => (b.edge ?? -99) - (a.edge ?? -99));
       const out = entries.slice(0, limit);
-      sendCached(res, 200, { sport, date: pDate, count: entries.length, entries: out }, 'props|' + sport + '|' + pDate + '|' + (gameId || '') + '|' + (team || '') + '|' + (stat || ''));
+      sendCached(res, 200, { sport, date: pDate, count: entries.length, entries: out }, '/api/props?sport=' + sport + '&date=' + pDate + '&gameId=' + (gameId || '') + '&team=' + (team || '') + '&stat=' + (stat || ''));
       return;
     }
 
@@ -599,7 +599,7 @@ const appHandler = async (req, res) => {
         reason: `${r.playerName} averages ${r.avgPra} PRA in ${r.avgMinutes} MPG; over ${r.line}+ hit ${(r.hitRate.pct*100).toFixed(0)}% L5.${r.opponent ? ' vs ' + r.opponent + (r.homeAway === 'home' ? ' (home)' : ' (away)') + '.' : ''}`,
         injury: injuries ? (injuries.byId?.[r.playerId] || injuries.byName?.[r.playerName?.toLowerCase()]) : null,
       }));
-      sendCached(res, 200, { sport, period, minMinutes, recommended: top }, 'recpra|' + sport + '|' + period + '|' + minMinutes);
+      sendCached(res, 200, { sport, period, minMinutes, recommended: top }, '/api/recommended-pra?sport=' + sport + '&period=' + period + '&minMinutes=' + minMinutes);
       return;
     }
 
@@ -666,7 +666,7 @@ const appHandler = async (req, res) => {
         ...r,
         reason: `${r.playerName} (${r.position}) averages ${r.avg} ${r.stat} in ${r.homeAway==='home'?'home':'away'} vs ${r.opponent||'TBD'}.`,
       }));
-      sendCached(res, 200, { sport, minMinutes, recommended: top }, 'recommed|' + sport + '|' + minMinutes);
+      sendCached(res, 200, { sport, minMinutes, recommended: top }, '/api/recommended-nfl?minMinutes=' + minMinutes);
       return;
     }
 
@@ -696,7 +696,7 @@ const appHandler = async (req, res) => {
       // if no hot/cool (all deltas 0), just take top/bottom by avg5
       if (hot.length === 0) { rows.sort((a,b) => b.avg5 - a.avg5); hot.push(...rows.slice(0,5)); }
       if (cool.length === 0) { rows.sort((a,b) => a.avg5 - b.avg5); cool.push(...rows.slice(0,5)); }
-      sendCached(res, 200, { sport, stat, hot, cool }, 'trending|' + sport + '|' + stat + '|' + minMinutes);
+      sendCached(res, 200, { sport, stat, hot, cool }, '/api/trending?sport=' + sport + '&stat=' + stat + '&minMinutes=' + minMinutes);
       return;
     }
 
@@ -731,7 +731,7 @@ const appHandler = async (req, res) => {
       const legs = entries.slice(0, n);
       const combinedProb = legs.reduce((a,e) => a * (e.prediction?.probability || 0.5), 1);
       const combinedOdds = legs.reduce((a,e) => a * (e.overOdds > 0 ? (e.overOdds/100+1) : (100/Math.abs(e.overOdds)+1)), 1);
-      sendCached(res, 200, { sport, date, n, legs, combinedProb: Number(combinedProb.toFixed(4)), combinedDecimalOdds: Number(combinedOdds.toFixed(2)), disclaimer: 'Estimated, not guaranteed' }, 'parlay|' + sport + '|' + n);
+      sendCached(res, 200, { sport, date, n, legs, combinedProb: Number(combinedProb.toFixed(4)), combinedDecimalOdds: Number(combinedOdds.toFixed(2)), disclaimer: 'Estimated, not guaranteed' }, '/api/parlay?sport=' + sport + '&n=' + n);
       return;
     }
 
@@ -779,7 +779,7 @@ const appHandler = async (req, res) => {
           }
         } catch (e) { console.error('kalshi err', e.message); }
       }
-      sendCached(res, 200, { sport, count: out.length, markets: out }, 'kalshi|' + sport);
+      sendCached(res, 200, { sport, count: out.length, markets: out }, '/api/kalshi?sport=' + sport);
       return;
     }
 
@@ -787,7 +787,7 @@ const appHandler = async (req, res) => {
     if (path === '/api/teams') {
       const sport = (q.sport || 'NBA').toUpperCase();
       const teams = await getTeams(sport);
-      sendCached(res, 200, { sport, teams }, 'teams|' + sport);
+      sendCached(res, 200, { sport, teams }, '/api/teams?sport=' + sport);
       return;
     }
 
