@@ -407,7 +407,7 @@ const appHandler = async (req, res) => {
       }
       entries.sort((a,b) => (b.edge ?? -99) - (a.edge ?? -99));
       const out = entries.slice(0, limit);
-      sendCached(res, 200, { sport, date: pDate, count: entries.length, entries: out }, 'props|' + sp + '|' + pDate + '|' + (gameId || '') + '|' + (team || '') + '|' + (stat || ''));
+      sendCached(res, 200, { sport, date: pDate, count: entries.length, entries: out }, 'props|' + sport + '|' + pDate + '|' + (gameId || '') + '|' + (team || '') + '|' + (stat || ''));
       return;
     }
 
