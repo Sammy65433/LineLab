@@ -26,6 +26,7 @@ export default function App() {
   const [showTour, setShowTour] = useState(false);
   const [boardTeamFilter, setBoardTeamFilter] = useState('');
   const [boardGameFilter, setBoardGameFilter] = useState('');
+  const [boardDate, setBoardDate] = useState(new Date().toLocaleDateString('en-CA'));
   const [sport, setSport] = useState('NBA');
   const [view, setView] = useState('board');
   useEffect(() => { setView('board'); }, [sport]);
@@ -106,7 +107,7 @@ export default function App() {
         </nav>
       </aside>
       <main style={{flex:1,minWidth:0}}>
-        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage key={boardTeamFilter + boardGameFilter + sport} sport={sport} initialTeam={boardTeamFilter} initialGame={boardGameFilter} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : view==='ev' ? <EVPage /> : view==='learn' ? <LearnPage /> : view==='games' ? <GamesPage setSport={setSport} setBoardTeamFilter={setBoardTeamFilter} setBoardGameFilter={setBoardGameFilter} setView={setView} /> : <TeamsPage sport={sport} />}
+        {view==='player' ? <PlayerPage sport={sport} /> : view==='board' ? <BoardPage key={boardTeamFilter + boardGameFilter + sport} sport={sport} initialTeam={boardTeamFilter} initialGame={boardGameFilter} initialDate={boardDate} /> : view==='teams' ? <TeamsPage sport={sport} /> : view==='notes' ? <NotesPage /> : view==='kalshi' ? <KalshiPage /> : view==='cheatsheet' ? <CheatsheetPage sport={sport} /> : view==='ev' ? <EVPage /> : view==='learn' ? <LearnPage /> : view==='games' ? <GamesPage setSport={setSport} setBoardTeamFilter={setBoardTeamFilter} setBoardGameFilter={setBoardGameFilter} setBoardDate={setBoardDate} setView={setView} /> : <TeamsPage sport={sport} />}
       </main>
     </div>
   );
@@ -524,7 +525,7 @@ function statValueSafe(g, stat) {
   return 0;
 }
 
-function BoardPage({ sport: sportProp, initialTeam, initialGame }) {
+function BoardPage({ sport: sportProp, initialTeam, initialGame, initialDate }) {
   const [sport, setSport] = useState(sportProp || 'NBA');
   useEffect(() => { setSport(sportProp || 'NBA'); }, [sportProp]);
   const [stat, setStat] = useState('');
@@ -535,7 +536,7 @@ function BoardPage({ sport: sportProp, initialTeam, initialGame }) {
   const [minHitRate, setMinHitRate] = useState(0);
   const [window, setWindow] = useState(10);
   const [sort, setSort] = useState('hitRate');
-  const [date, setDate] = useState(new Date().toLocaleDateString('en-CA'));
+  const [date, setDate] = useState(initialDate || new Date().toLocaleDateString('en-CA'));
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState(null);
@@ -1225,7 +1226,7 @@ function LearnPage() {
 }
 
 
-function GamesPage({ setSport, setBoardTeamFilter, setBoardGameFilter, setView }) {
+function GamesPage({ setSport, setBoardTeamFilter, setBoardGameFilter, setBoardDate, setView }) {
   const [selectedDate, setSelectedDate] = useState(new Date().toLocaleDateString('en-CA'));
   const [games, setGames] = useState({ nba: [], nfl: [] });
   const [loading, setLoading] = useState(false);
@@ -1273,7 +1274,7 @@ function GamesPage({ setSport, setBoardTeamFilter, setBoardGameFilter, setView }
                   {g.homeTeam}
                 </td>
                 <td className="muted">{g.status || 'Scheduled'}</td>
-                <td><button onClick={() => { setBoardTeamFilter(g.homeTeam); setBoardGameFilter(g.id || g.gameId); setSport(label==='NBA'?'NBA':'NFL'); setView('board'); }} style={{fontSize:10,padding:'2px 6px'}}>View props</button></td>
+                <td><button onClick={() => { setBoardTeamFilter(g.homeTeam); setBoardGameFilter(g.id || g.gameId); setBoardDate(g.date || selectedDate); setSport(label==='NBA'?'NBA':'NFL'); setView('board'); }} style={{fontSize:10,padding:'2px 6px'}}>View props</button></td>
               </tr>
             ))}
           </tbody>
