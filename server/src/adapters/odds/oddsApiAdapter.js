@@ -23,7 +23,7 @@ export const oddsApiAdapter = {
     if (!markets) return null;
     try {
       // 1. get events
-      const evRes = await fetch(`${config.oddsBase}/sports/${sportKey}/events/?apiKey=${key}`);
+      const evRes = await fetch(`${config.oddsBase}/sports/${sportKey}/events/?apiKey=${key}`, { signal: AbortSignal.timeout(15000) });
       if (!evRes.ok) return null;
       const events = await evRes.json();
       if (!Array.isArray(events) || events.length === 0) return null;
@@ -34,7 +34,7 @@ export const oddsApiAdapter = {
       for (const ev of evList) {
         try {
           const url = `${config.oddsBase}/sports/${sportKey}/events/${ev.id}/odds?apiKey=${key}&regions=us&markets=${markets}&oddsFormat=american`;
-          const res = await fetch(url);
+          const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
           if (!res.ok) continue;
           const data = await res.json();
           const home = data.home_team, away = data.away_team;

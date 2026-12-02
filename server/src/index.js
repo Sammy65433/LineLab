@@ -20,6 +20,15 @@ function send(res, status, body) {
   res.end(json);
 }
 
+const respCache = new Map();
+function sendCached(res, status, body, key) {
+  if (status === 200 && key) {
+    respCache.set(key, { at: Date.now(), body });
+    if (respCache.size > 120) { const now = Date.now(); for (const [k, v] of respCache) if (now - v.at > 120000) respCache.delete(k); }
+  }
+  send(res, status, body);
+}
+
 function parseBody(req) {
   return new Promise((resolve) => {
     let data = '';
@@ -35,6 +44,11 @@ const appHandler = async (req, res) => {
   const url = new URL(req.url, `http://localhost:${config.port}`);
   const path = url.pathname;
   const q = Object.fromEntries(url.searchParams);
+  if (req.method === 'GET' && path.startsWith('/api/')) {
+    const ck = path + '|' + (url.search || '');
+    const hit = respCache.get(ck);
+    if (hit && Date.now() - hit.at < 45000) { send(res, 200, hit.body); return; }
+  }
 
   try {
     if (path === '/api/debug/espn') {
@@ -45,7 +59,7 @@ const appHandler = async (req, res) => {
       const results = [];
       for (const u of urls) {
         try {
-          const r = await fetch(u);
+          const r = await fetch(u, { signal: AbortSignal.timeout(12000) });
           const txt = await r.text();
           results.push({ url: u, status: r.status, ok: r.ok, body: txt.slice(0,100) });
         } catch (e) { results.push({ url: u, error: String(e), cause: String(e.cause) }); }
@@ -55,7 +69,7 @@ const appHandler = async (req, res) => {
     }
     if (path === '/api/debug/bbs') {
       try {
-        const r = await fetch('https://api.bigballsdata.com/v1/players?sport=basketball&league=nba&name=luka', { headers: { 'Authorization': 'Bearer ' + (process.env.BBS_API_KEY||''), 'x-api-key': process.env.BBS_API_KEY||'' } });
+        const r = await fetch('https://api.bigballsdata.com/v1/players?sport=basketball&league=nba&name=luka', { headers: { 'Authorization': 'Bearer ' + (process.env.BBS_API_KEY||''), 'x-api-key': process.env.BBS_API_KEY||'' }, signal: AbortSignal.timeout(12000) });
         const txt = await r.text();
         send(res, 200, { status: r.status, ok: r.ok, body: txt.slice(0,500) });
       } catch (e) { send(res, 200, { error: String(e) }); }
@@ -72,7 +86,7 @@ const appHandler = async (req, res) => {
     }
     if (path === '/api/debug/python') {
       try {
-        const r = await fetch((process.env.PYTHON_NBA_URL||'http://localhost:5001') + '/teams');
+        const r = await fetch((process.env.PYTHON_NBA_URL||'http://localhost:5001') + '/teams', { signal: AbortSignal.timeout(12000) });
         const txt = await r.text();
         send(res, 200, { status: r.status, ok: r.ok, body: txt.slice(0,300) });
       } catch (e) { send(res, 200, { error: String(e) }); }
@@ -249,6 +263,7 @@ const appHandler = async (req, res) => {
       const todayET = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
       const date = q.date || todayET();
       const stat = (q.stat && q.stat !== 'undefined') ? q.stat : null;
+      const gameId = q.gameId || null;
       let minHitRate = Number(q.minHitRate || 0);
       if (minHitRate >= 1) minHitRate = minHitRate / 100;
       const window = Number(q.window || 10);
@@ -261,11 +276,9 @@ const appHandler = async (req, res) => {
         const norm = s => (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z ]/g,'').replace(/\b(jr|sr|ii|iii|iv)\b/g,'').replace(/\s+/g,' ').trim();
         const idByName = Object.fromEntries(players.map(p => [norm(p.name), p.id]));
         const logsByPlayer = {};
-        for (const p of players) {
-          const gl = await getGameLogs(sp, p.id);
-          logsByPlayer[p.id] = gl;
-        }
+        await Promise.all(players.map(async (p) => { logsByPlayer[p.id] = await getGameLogs(sp, p.id); }));
         for (const prop of props) {
+          if (gameId && prop.gameId !== gameId) continue;
           const pid = logsByPlayer[prop.playerId] ? prop.playerId : idByName[norm(prop.playerName)];
           const logs = logsByPlayer[pid] || [];
           const playerObj = players.find(p => p.id === pid);
@@ -325,7 +338,76 @@ const appHandler = async (req, res) => {
       const bestPicks = pool.slice(0, 5).map(e => ({ playerName: e.playerName, sport: e.sport, stat: e.stat, line: e.line, edge: e.edge, hitRate: e.hitRate, reason: e.reason }));
       const praPool = entries.filter(e => e.stat === 'pra');
       const recommendedPRA = (praPool.length ? praPool : entries).slice(0, 5).map(e => ({ playerName: e.playerName, sport: e.sport, stat: e.stat, line: e.line, edge: e.edge, hitRate: e.hitRate, projected: e.prediction.projected, reason: e.reason }));
-      send(res, 200, { date, sport, stat, minHitRate, window, sort, count: entries.length, entries, bestPicks, recommendedPRA });
+      sendCached(res, 200, { date, sport, stat, minHitRate, window, sort, count: entries.length, entries, bestPicks, recommendedPRA }, 'board|' + sport + '|' + date + '|' + stat + '|' + minHitRate + '|' + window + '|' + sort + '|' + (gameId || ''));
+      return;
+    }
+
+    // props for a given date's games (model-generated from matchup history, real odds merged)
+    if (path === '/api/props') {
+      const sport = (q.sport || 'NBA').toUpperCase();
+      const pDate = q.date || new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+      const gameId = q.gameId || null;
+      const team = q.team || null;
+      const opponent = q.opponent || null;
+      const stat = q.stat || null;
+      const limit = Number(q.limit || 25);
+      const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
+      const window = Number(q.window || 10);
+      const sports = sport === 'ALL' ? ['NBA','NFL'] : [sport];
+      const entries = [];
+      const seen = new Set();
+      const norm = (s) => (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z ]/g,'').replace(/\b(jr|sr|ii|iii|iv)\b/g,'').replace(/\s+/g,' ').trim();
+      const defaultLines = { points: 22, rebounds: 8, assists: 6, pra: 30, passYards: 250, rushYards: 45, recYards: 70, passRushYards: 35, rushRecYards: 60, anytimeTD: 1 };
+      for (const sp of sports) {
+        const props = await getOddsProps(sp, pDate);
+        const byGame = {};
+        for (const p of (props || [])) { if (!p.gameId) continue; (byGame[p.gameId] = byGame[p.gameId] || []).push(p); }
+        let games = (await getSchedule(sp, pDate)).filter(g => !gameId);
+        if (gameId) games = (await getSchedule(sp, pDate)).filter(g => g.id === gameId);
+        else if (team) games = (await getSchedule(sp, pDate)).filter(g => g.homeTeam === team || g.awayTeam === team);
+        for (const g of games) {
+          const teamMates = [g.homeTeam, g.awayTeam].filter(Boolean);
+          for (const tm of teamMates) {
+            const players = (await listPlayers(sp, '')).filter(p => (p.team || '') === tm);
+            for (const p of players) {
+              const logs = await getGameLogs(sp, p.id);
+              const elig = eligibleGames(logs, minMinutes);
+              if (!elig.length) continue;
+              const opp = g.awayTeam === tm ? g.homeTeam : g.awayTeam;
+              const statKey = stat || ((sp === 'NBA') ? 'pra' : ((p.position||'').toUpperCase().includes('QB') ? 'passYards' : (p.position||'').toUpperCase().includes('RB') ? 'rushYards' : 'recYards'));
+              const prop = ((byGame[g.id] || []).find(p2 => norm(p2.playerName) === norm(p.name))) || null;
+              const realLine = prop && prop.line != null ? prop.line : (defaultLines[statKey] ?? 0.5);
+              const realOverOdds = prop ? prop.overOdds : null;
+              const hr = hitRate(elig, statKey, realLine, window, 0);
+              const pred = predictOver({ games: elig, stat: statKey, line: realLine, minThreshold: 0, opponentRank: null, totalTeams: 30, homeAway: (elig[0]?.homeAway || 'home'), h2hGamesList: opponent ? h2hGames(elig, opponent) : [] });
+              const key = sp + '|' + (p.id || p.name) + '|' + statKey + '|' + realLine;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              const imp = realOverOdds != null ? impliedProbability(realOverOdds) : null;
+              const edge = imp !== null && pred ? (pred.probability - imp) : null;
+              let ev = null, evRoi = null;
+              if (imp !== null && pred) {
+                const decOdds = realOverOdds > 0 ? (realOverOdds/100 + 1) : (100/Math.abs(realOverOdds) + 1);
+                const stake = 100;
+                const amountWon = stake * (decOdds - 1);
+                const amountLost = stake;
+                ev = pred.probability * amountWon - (1 - pred.probability) * amountLost;
+                evRoi = ev / stake;
+              }
+              entries.push({
+                sport: sp, date: pDate, gameId: g.id, playerId: p.id, playerName: p.name,
+                team: tm, market: statKey, stat: statKey, line: realLine, overOdds: realOverOdds,
+                book: prop?.book || 'SharpAPI', headshot: p.headshot || null, opponent: opp,
+                generated: false, hitRate: hr, window: 'L' + window, prediction: pred, edge, impliedProb: imp, ev, evRoi,
+                reason: null,
+              });
+            }
+          }
+        }
+      }
+      entries.sort((a,b) => (b.edge ?? -99) - (a.edge ?? -99));
+      const out = entries.slice(0, limit);
+      sendCached(res, 200, { sport, date: pDate, count: entries.length, entries: out }, 'props|' + sp + '|' + pDate + '|' + (gameId || '') + '|' + (team || '') + '|' + (stat || ''));
       return;
     }
 
@@ -517,7 +599,7 @@ const appHandler = async (req, res) => {
         reason: `${r.playerName} averages ${r.avgPra} PRA in ${r.avgMinutes} MPG; over ${r.line}+ hit ${(r.hitRate.pct*100).toFixed(0)}% L5.${r.opponent ? ' vs ' + r.opponent + (r.homeAway === 'home' ? ' (home)' : ' (away)') + '.' : ''}`,
         injury: injuries ? (injuries.byId?.[r.playerId] || injuries.byName?.[r.playerName?.toLowerCase()]) : null,
       }));
-      send(res, 200, { sport, period, minMinutes, recommended: top });
+      sendCached(res, 200, { sport, period, minMinutes, recommended: top }, 'recpra|' + sport + '|' + period + '|' + minMinutes);
       return;
     }
 
@@ -584,7 +666,7 @@ const appHandler = async (req, res) => {
         ...r,
         reason: `${r.playerName} (${r.position}) averages ${r.avg} ${r.stat} in ${r.homeAway==='home'?'home':'away'} vs ${r.opponent||'TBD'}.`,
       }));
-      send(res, 200, { sport, minMinutes, recommended: top });
+      sendCached(res, 200, { sport, minMinutes, recommended: top }, 'recommed|' + sport + '|' + minMinutes);
       return;
     }
 
@@ -614,7 +696,7 @@ const appHandler = async (req, res) => {
       // if no hot/cool (all deltas 0), just take top/bottom by avg5
       if (hot.length === 0) { rows.sort((a,b) => b.avg5 - a.avg5); hot.push(...rows.slice(0,5)); }
       if (cool.length === 0) { rows.sort((a,b) => a.avg5 - b.avg5); cool.push(...rows.slice(0,5)); }
-      send(res, 200, { sport, stat, hot, cool });
+      sendCached(res, 200, { sport, stat, hot, cool }, 'trending|' + sport + '|' + stat + '|' + minMinutes);
       return;
     }
 
@@ -649,7 +731,7 @@ const appHandler = async (req, res) => {
       const legs = entries.slice(0, n);
       const combinedProb = legs.reduce((a,e) => a * (e.prediction?.probability || 0.5), 1);
       const combinedOdds = legs.reduce((a,e) => a * (e.overOdds > 0 ? (e.overOdds/100+1) : (100/Math.abs(e.overOdds)+1)), 1);
-      send(res, 200, { sport, date, n, legs, combinedProb: Number(combinedProb.toFixed(4)), combinedDecimalOdds: Number(combinedOdds.toFixed(2)), disclaimer: 'Estimated, not guaranteed' });
+      sendCached(res, 200, { sport, date, n, legs, combinedProb: Number(combinedProb.toFixed(4)), combinedDecimalOdds: Number(combinedOdds.toFixed(2)), disclaimer: 'Estimated, not guaranteed' }, 'parlay|' + sport + '|' + n);
       return;
     }
 
@@ -657,7 +739,7 @@ const appHandler = async (req, res) => {
     if (path === '/api/notes' && req.method === 'GET') {
       const key = process.env.KASHI_API_KEY || config.kashiApiKey;
       try {
-        const r = await fetch('https://www.kashi.io/api/notes.php', { headers: { 'X-API-Key': key } });
+        const r = await fetch('https://www.kashi.io/api/notes.php', { headers: { 'X-API-Key': key }, signal: AbortSignal.timeout(12000) });
         const data = await r.json();
         send(res, r.status, data);
       } catch (e) { send(res, 500, { error: String(e) }); }
@@ -667,7 +749,7 @@ const appHandler = async (req, res) => {
       const body = await parseBody(req);
       const key = process.env.KASHI_API_KEY || config.kashiApiKey;
       try {
-        const r = await fetch('https://www.kashi.io/api/notes.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-API-Key': key }, body: JSON.stringify(body) });
+        const r = await fetch('https://www.kashi.io/api/notes.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-API-Key': key }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) });
         const data = await r.json();
         send(res, r.status, data);
       } catch (e) { send(res, 500, { error: String(e) }); }
@@ -681,7 +763,7 @@ const appHandler = async (req, res) => {
       const out = [];
       for (const st of series) {
         try {
-          const r = await fetch(`https://api.elections.kalshi.com/trade-api/v2/markets?series_ticker=${st}&status=open&limit=60`);
+          const r = await fetch(`https://api.elections.kalshi.com/trade-api/v2/markets?series_ticker=${st}&status=open&limit=60`, { signal: AbortSignal.timeout(12000) });
           const d = await r.json();
           for (const m of (d.markets || [])) {
             out.push({
@@ -697,7 +779,7 @@ const appHandler = async (req, res) => {
           }
         } catch (e) { console.error('kalshi err', e.message); }
       }
-      send(res, 200, { sport, count: out.length, markets: out });
+      sendCached(res, 200, { sport, count: out.length, markets: out }, 'kalshi|' + sport);
       return;
     }
 
@@ -705,7 +787,7 @@ const appHandler = async (req, res) => {
     if (path === '/api/teams') {
       const sport = (q.sport || 'NBA').toUpperCase();
       const teams = await getTeams(sport);
-      send(res, 200, { sport, teams });
+      sendCached(res, 200, { sport, teams }, 'teams|' + sport);
       return;
     }
 

@@ -35,8 +35,8 @@ export default function App() {
     return (
       <div style={{position:'fixed',inset:0,background:'radial-gradient(ellipse at center, #1e1b4b 0%, #0b1020 100%)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:9999,overflow:'auto'}}>
         <div style={{textAlign:'center',maxWidth:480,padding:24}}>
-          <img src='/Logo2.png' alt='LineLab' style={{maxWidth:200,marginBottom:16}} />
-          <h1 style={{fontSize:40,background:'linear-gradient(90deg,#22d3ee,#8b5cf6,#ec4899,#f59e0b)',WebkitBackgroundClip:'text',backgroundClip:'text',color:'transparent',marginBottom:16}}>LineLab</h1>
+          <img src='/Logo2.png' alt='LineLab' style={{maxWidth:140,marginBottom:12}} />
+          <h1 style={{fontSize:34,background:'linear-gradient(90deg,#22d3ee,#8b5cf6,#ec4899,#f59e0b)',WebkitBackgroundClip:'text',backgroundClip:'text',color:'transparent',marginBottom:12}}>LineLab</h1>
           <p style={{color:'#a5b4fc',fontSize:18,marginBottom:24}}>AI-powered prop research for NBA & NFL. Hit rates, predictions, value flags, and daily boards — all in one place.</p>
           <div style={{marginBottom:24,position:'relative',maxWidth:700,margin:'0 auto 24px',minHeight:400,background:'linear-gradient(135deg, rgba(99,102,241,0.15) 0%, rgba(139,92,246,0.1) 50%, rgba(236,72,153,0.1) 100%)',borderRadius:20,padding:16,boxShadow:'0 20px 60px rgba(0,0,0,0.5), inset 0 0 40px rgba(99,102,241,0.1)'}}>
             {['NbaComic1.webp','NbaComic2.webp','NbaComiclogo.jpg','NbaComic3.jpg','NbaComic4.jpg','NbaComic5.jpg','NbaComic6.jpg','NbaComic7.jpg','NbaComic8.jpg','NbaComic9.jpg','NbaComic10.jpg','NbaComic11.jpg'].map((img,i) => (
@@ -119,6 +119,7 @@ function PlayerPage({ sport: sportProp }) {
   const [players, setPlayers] = useState([]);
   const [playerId, setPlayerId] = useState('');
   const [playerFilter, setPlayerFilter] = useState('');
+  const [teamFilter, setTeamFilter] = useState('');
   const [limit, setLimit] = useState(20);
   const [stat, setStat] = useState('points');
   const [minMinutes, setMinMinutes] = useState(15);

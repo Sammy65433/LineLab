@@ -32,7 +32,7 @@ export const moviOddsAdapter = {
     const groups = process.env.MOVIODDS_GROUPS || config.moviOddsGroups || '';
     const url = `${BASE}/odds?sport=${encodeURIComponent(sportParam)}${groups ? '&groups=' + encodeURIComponent(groups) : ''}`;
     try {
-      const res = await fetch(url, { headers: { 'X-API-Key': key } });
+      const res = await fetch(url, { headers: { 'X-API-Key': key }, signal: AbortSignal.timeout(15000) });
       if (!res.ok) return null;
       const data = await res.json();
       const matches = data.matches || data.data || [];

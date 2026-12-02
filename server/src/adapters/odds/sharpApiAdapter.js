@@ -28,7 +28,7 @@ export const sharpApiAdapter = {
     const league = sport === 'NBA' ? 'nba' : 'nfl';
     try {
       const url = `https://api.sharpapi.io/api/v1/odds?sport=${sportParam}&league=${league}&limit=200`;
-      const res = await fetch(url, { headers: { 'X-API-Key': key } });
+      const res = await fetch(url, { headers: { 'X-API-Key': key }, signal: AbortSignal.timeout(15000) });
       if (!res.ok) return null;
       const data = await res.json();
       const rows = data.data || [];

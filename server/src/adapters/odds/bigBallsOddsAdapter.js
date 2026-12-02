@@ -5,7 +5,7 @@ function key() { return process.env.BBS_API_KEY || config.bbsApiKey || ''; }
 async function getJson(path) {
   if (!key()) return null;
   try {
-    const res = await fetch(BASE + path, { headers: { 'Authorization': `Bearer ${key()}`, 'x-api-key': key() } });
+    const res = await fetch(BASE + path, { headers: { 'Authorization': `Bearer ${key()}`, 'x-api-key': key() }, signal: AbortSignal.timeout(15000) });
     if (!res.ok) return null;
     return await res.json();
   } catch { return null; }
