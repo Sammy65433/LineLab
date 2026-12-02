@@ -1099,8 +1099,8 @@ function EVPage() {
   const [nba, setNba] = useState(null);
   const [nfl, setNfl] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [teamFilter, setTeamFilter] = useState(initialTeam || '');
-  const [gameFilter, setGameFilter] = useState(initialGame || '');
+  const [teamFilter, setTeamFilter] = useState('');
+  const [gameFilter, setGameFilter] = useState('');
   const [playerFilter, setPlayerFilter] = useState('');
   const [limit, setLimit] = useState(20);
   const load = async () => {
