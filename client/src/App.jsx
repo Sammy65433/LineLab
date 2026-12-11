@@ -857,7 +857,7 @@ function TeamsPage({ sport: sportProp }) {
           {sport === 'NBA' ? (
           <table>
             <thead>
-              <tr><th>#</th><th>Player</th><th>Pos</th><th>Games</th><th>MPG</th><th>PPG</th><th>RPG</th><th>APG</th><th>PRA</th><th>Injury</th></tr>
+              <tr><th>#</th><th>Player</th><th>Pos</th><th>Opp</th><th>Games</th><th>MPG</th><th>PPG</th><th>RPG</th><th>APG</th><th>PRA</th><th>Injury</th></tr>
             </thead>
             <tbody>
               {data.players.map((p,i) => (
@@ -865,6 +865,7 @@ function TeamsPage({ sport: sportProp }) {
                   <td>{i+1}{i < 6 ? ' ⭐' : ''}</td>
                   <td>{p.name}</td>
                   <td>{p.position}</td>
+                  <td style={{fontWeight:600}}>{next && next.opponent ? ((next.homeAway === 'away' ? '@ ' : 'vs ') + next.opponent) : '—'}</td>
                   <td>{p.games}</td>
                   <td>{p.avgMinutes}</td>
                   <td>{p.avgPoints}</td>
@@ -879,7 +880,7 @@ function TeamsPage({ sport: sportProp }) {
           ) : (
           <table>
             <thead>
-              <tr><th>#</th><th>Player</th><th>Pos</th><th>Games</th><th>Snaps</th><th>PassYds</th><th>RushYds</th><th>RecYds</th><th>Rush+Rec</th><th>Pass+Rush</th><th>QBR</th><th>Injury</th></tr>
+              <tr><th>#</th><th>Player</th><th>Pos</th><th>Opp</th><th>Games</th><th>Snaps</th><th>PassYds</th><th>RushYds</th><th>RecYds</th><th>Rush+Rec</th><th>Pass+Rush</th><th>QBR</th><th>Injury</th></tr>
             </thead>
             <tbody>
               {data.players.map((p,i) => (
@@ -887,6 +888,7 @@ function TeamsPage({ sport: sportProp }) {
                   <td>{i+1}{i < 6 ? ' ⭐' : ''}</td>
                   <td>{p.name}</td>
                   <td>{p.position}</td>
+                  <td style={{fontWeight:600}}>{next && next.opponent ? ((next.homeAway === 'away' ? '@ ' : 'vs ') + next.opponent) : '—'}</td>
                   <td>{p.games}</td>
                   <td>{p.avgSnaps}</td>
                   <td>{p.avgPassYards}</td>
@@ -1014,11 +1016,19 @@ function CheatsheetPage({ sport }) {
   const [minHitRate, setMinHitRate] = useState(0);
   const [teamFilter, setTeamFilter] = useState('');
   const [statFilter, setStatFilter] = useState('');
+  // default to a single team (user picks others via the dropdown) instead of showing all teams
+  useEffect(() => {
+    if (!teamFilter && data && data.entries && data.entries.length) {
+      const ts = [...new Set(data.entries.map(e => e.team).filter(Boolean))].sort();
+      if (ts.length) setTeamFilter(ts[0]);
+    }
+  }, [data]);
   const load = async () => {
     setLoading(true);
     try {
       const sp = sport === 'ALL' ? 'NBA' : sport;
-      const d = await (await fetch('/api/board?sport=' + sp + '&window=10&sort=hitRate')).json();
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+      const d = await (await fetch('/api/props?sport=' + sp + '&date=' + today + '&limit=300')).json();
       let filtered = (d.entries||[]).filter(e => e.hitRate && e.hitRate.games >= minGames && e.hitRate.pct >= minHitRate && e.book !== 'MockBook' && e.source !== 'mock (demo)');
       if (teamFilter) filtered = filtered.filter(e => e.team === teamFilter);
       if (statFilter) filtered = filtered.filter(e => e.stat === statFilter);
@@ -1036,7 +1046,7 @@ function CheatsheetPage({ sport }) {
   return (
     <div className="panel">
       <h3>📋 Cheatsheet — Props by hit rate</h3>
-      <div className="muted" style={{fontSize:11,marginBottom:6}}>Note: PRA (Points+Rebounds+Assists) is not available from the current free sportsbook feed. Available stats depend on the sportsbook.</div>
+      <div className="muted" style={{fontSize:11,marginBottom:6}}>Props for every player with a game today. "Model" in Book = model line (no sportsbook odds yet); "—" odds = no real line available.</div>
       <div className="row" style={{marginBottom:8}}>
         <label>Min games</label>
         <input type="number" value={minGames} onChange={e=>setMinGames(Number(e.target.value))} style={{width:60}} />
@@ -1069,7 +1079,7 @@ function CheatsheetPage({ sport }) {
         <div key={key} className="panel" style={{marginBottom:8}}>
           <h4>🎯 {key} hit rate</h4>
           <table>
-            <thead><tr><th>Player</th><th>Team</th><th>Stat</th><th>Line</th><th>Odds</th><th>Proj</th><th>Book</th></tr></thead>
+            <thead><tr><th>Player</th><th>Team</th><th>Opp</th><th>Stat</th><th>Line</th><th>Odds</th><th>Proj</th><th>Book</th></tr></thead>
             <tbody>
               {data.groups[key].map((e,i) => (
                 <tr key={i}>
@@ -1079,11 +1089,12 @@ function CheatsheetPage({ sport }) {
                     {e.playerName}
                   </td>
                   <td>{e.team}</td>
+                  <td style={{fontWeight:600}}>{e.opponent ? ((e.homeAway === 'away' ? '@ ' : 'vs ') + e.opponent) : '—'}</td>
                   <td>{STAT_LABEL[e.stat]}</td>
                   <td>{e.line}+</td>
-                  <td>{e.overOdds}</td>
+                  <td>{e.overOdds ?? '—'}</td>
                   <td>{e.prediction.projected}</td>
-                  <td style={{fontSize:11}}>{e.book}</td>
+                  <td style={{fontSize:11}}>{e.book || 'Model'}</td>
                 </tr>
               ))}
             </tbody>

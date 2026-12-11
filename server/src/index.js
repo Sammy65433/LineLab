@@ -397,7 +397,7 @@ const appHandler = async (req, res) => {
               entries.push({
                 sport: sp, date: pDate, gameId: g.id, playerId: p.id, playerName: p.name,
                 team: tm, market: statKey, stat: statKey, line: realLine, overOdds: realOverOdds,
-                book: prop?.book || 'SharpAPI', headshot: p.headshot || null, opponent: opp,
+                book: prop?.book || null, headshot: p.headshot || null, opponent: opp, homeAway: g.homeTeam === tm ? 'home' : 'away',
                 generated: false, hitRate: hr, window: 'L' + window, prediction: pred, edge, impliedProb: imp, ev, evRoi,
                 reason: null,
               });
