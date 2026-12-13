@@ -360,8 +360,33 @@ const appHandler = async (req, res) => {
       const defaultLines = { points: 22, rebounds: 8, assists: 6, pra: 30, passYards: 250, rushYards: 45, recYards: 70, passRushYards: 35, rushRecYards: 60, anytimeTD: 1 };
       for (const sp of sports) {
         const props = await getOddsProps(sp, pDate);
-        const byGame = {};
-        for (const p of (props || [])) { if (!p.gameId) continue; (byGame[p.gameId] = byGame[p.gameId] || []).push(p); }
+        // Props carry provider-specific gameIds/team names — index them by
+        // ET date + sorted team abbreviations + player + market instead.
+        const teamsList = await getTeams(sp);
+        const fullToAbbr = {}, nickToAbbr = {}, nickSeen = {};
+        for (const t of teamsList) {
+          const abbr = t.abbr || t.id;
+          const nm = norm(t.name);
+          if (nm) fullToAbbr[nm] = abbr;
+          const nick = nm.split(' ').pop();
+          if (nick) { nickSeen[nick] = (nickSeen[nick] || 0) + 1; nickToAbbr[nick] = abbr; }
+        }
+        const toAbbr = (name) => {
+          const n = norm(name);
+          if (!n) return null;
+          if (fullToAbbr[n]) return fullToAbbr[n];
+          const nick = n.split(' ').pop();
+          return nickSeen[nick] === 1 ? nickToAbbr[nick] : null;
+        };
+        const propIndex = new Map();
+        for (const p of (props || [])) {
+          const ha = toAbbr(p.homeTeam), aa = toAbbr(p.awayTeam);
+          if (!ha || !aa) continue;
+          if (p.date && p.date !== pDate) continue;
+          const matchup = [ha, aa].sort().join('|');
+          const k = `${matchup}|${p.date || pDate}|${norm(p.playerName)}|${p.market}`;
+          if (!propIndex.has(k)) propIndex.set(k, p);
+        }
         let games = (await getSchedule(sp, pDate)).filter(g => !gameId);
         if (gameId) games = (await getSchedule(sp, pDate)).filter(g => g.id === gameId);
         else if (team) games = (await getSchedule(sp, pDate)).filter(g => g.homeTeam === team || g.awayTeam === team);
@@ -375,7 +400,8 @@ const appHandler = async (req, res) => {
               if (!elig.length) continue;
               const opp = g.awayTeam === tm ? g.homeTeam : g.awayTeam;
               const statKey = stat || ((sp === 'NBA') ? 'pra' : ((p.position||'').toUpperCase().includes('QB') ? 'passYards' : (p.position||'').toUpperCase().includes('RB') ? 'rushYards' : 'recYards'));
-              const prop = ((byGame[g.id] || []).find(p2 => norm(p2.playerName) === norm(p.name))) || null;
+              const propKey = `${[g.homeTeam, g.awayTeam].filter(Boolean).sort().join('|')}|${pDate}|${norm(p.name)}|${statKey}`;
+              const prop = propIndex.get(propKey) || null;
               const realLine = prop && prop.line != null ? prop.line : (defaultLines[statKey] ?? 0.5);
               const realOverOdds = prop ? prop.overOdds : null;
               const hr = hitRate(elig, statKey, realLine, window, 0);

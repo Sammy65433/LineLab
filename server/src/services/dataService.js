@@ -73,6 +73,7 @@ export async function getGameLogs(sport, playerId) {
     if (count === 0 || stale) {
       const logs = await (async () => { try { const r = await a.getGameLogs(playerId); if (r && r.length) return r; } catch {} const m = sport==='NBA' ? (await import('../adapters/nba/mockNbaAdapter.js')).nbaMockAdapter : (await import('../adapters/nfl/mockNflAdapter.js')).nflMockAdapter; return await m.getGameLogs(playerId); })();
       if (logs) {
+        db.prepare('INSERT OR IGNORE INTO players(id,sport,name,active) VALUES(?,?,?,1)').run(playerId, sport, playerId);
         if (logs.length) db.prepare('DELETE FROM player_game_stats WHERE player_id=?').run(playerId);
         for (const g of logs) {
           const existing = db.prepare('SELECT id FROM player_game_stats WHERE player_id=? AND game_id=?').get(playerId, g.gameId);
@@ -111,8 +112,7 @@ export async function getSchedule(sport, date) {
   return memGet('sch:' + sport + ':' + date, 1000*60*30, async () => {
     let games = null;
     try { games = await a.getSchedule(date); } catch { games = null; }
-    if (!games || games.length === 0) { const m = sport==='NBA' ? (await import('../adapters/nba/mockNbaAdapter.js')).nbaMockAdapter : (await import('../adapters/nfl/mockNflAdapter.js')).nflMockAdapter; games = await m.getSchedule(date); }
-    if (games) {
+    if (games && games.length) {
       for (const g of games) {
         db.prepare(`INSERT INTO games(id,sport,date,home_team,away_team,status) VALUES(?,?,?,?,?,?)
           ON CONFLICT(id) DO UPDATE SET status=excluded.status`)

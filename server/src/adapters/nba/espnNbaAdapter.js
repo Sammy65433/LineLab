@@ -223,6 +223,9 @@ export const espnNbaAdapter = {
       return {
         id: `espn-game-${ev.id}`, sport: 'NBA', date,
         homeTeam: home?.team?.abbreviation, awayTeam: away?.team?.abbreviation,
+        homeScore: home?.score != null ? parseInt(home.score, 10) : null,
+        awayScore: away?.score != null ? parseInt(away.score, 10) : null,
+        completed: ev.competitions?.[0]?.status?.type?.completed ?? ev.status?.type?.completed ?? false,
         status: ev.status?.type?.description,
       };
     });

@@ -177,15 +177,19 @@ export const espnNflAdapter = {
   },
   async getSchedule(date) {
     const data = await getJson(`${SITE}/scoreboard?dates=${date.replace(/-/g, '')}`);
-    if (!data?.events?.length) {
-      const { nflMockAdapter } = await import('./mockNflAdapter.js');
-      return nflMockAdapter.getSchedule(date);
-    }
+    if (!data?.events?.length) return [];
     return data.events.map(ev => {
       const comps = ev.competitions?.[0]?.competitors || [];
       const home = comps.find(c => c.homeAway === 'home');
       const away = comps.find(c => c.homeAway === 'away');
-      return { id: `espn-nfl-${ev.id}`, sport: 'NFL', date, homeTeam: home?.team?.abbreviation, awayTeam: away?.team?.abbreviation, status: ev.status?.type?.description };
+      return {
+        id: `espn-nfl-${ev.id}`, sport: 'NFL', date,
+        homeTeam: home?.team?.abbreviation, awayTeam: away?.team?.abbreviation,
+        homeScore: home?.score != null ? parseInt(home.score, 10) : null,
+        awayScore: away?.score != null ? parseInt(away.score, 10) : null,
+        completed: ev.competitions?.[0]?.status?.type?.completed ?? ev.status?.type?.completed ?? false,
+        status: ev.status?.type?.description,
+      };
     });
   },
   async getRoster(team) {
