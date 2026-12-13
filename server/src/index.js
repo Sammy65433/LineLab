@@ -275,6 +275,22 @@ const appHandler = async (req, res) => {
         const players = await listPlayers(sp, '');
         const norm = s => (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z ]/g,'').replace(/\b(jr|sr|ii|iii|iv)\b/g,'').replace(/\s+/g,' ').trim();
         const idByName = Object.fromEntries(players.map(p => [norm(p.name), p.id]));
+        const teamsList = await getTeams(sp);
+        const fullToAbbr = {}, nickToAbbr = {}, nickSeen = {};
+        for (const t of teamsList) {
+          const abbr = t.abbr || t.id;
+          const nm = norm(t.name);
+          if (nm) fullToAbbr[nm] = abbr;
+          const nick = nm.split(' ').pop();
+          if (nick) { nickSeen[nick] = (nickSeen[nick] || 0) + 1; nickToAbbr[nick] = abbr; }
+        }
+        const toAbbr = (name) => {
+          const n = norm(name);
+          if (!n) return null;
+          if (fullToAbbr[n]) return fullToAbbr[n];
+          const nick = n.split(' ').pop();
+          return nickSeen[nick] === 1 ? nickToAbbr[nick] : null;
+        };
         const logsByPlayer = {};
         await Promise.all(players.map(async (p) => { logsByPlayer[p.id] = await getGameLogs(sp, p.id); }));
         for (const prop of props) {
@@ -284,6 +300,10 @@ const appHandler = async (req, res) => {
           const playerObj = players.find(p => p.id === pid);
           if (prop.team == null && playerObj) prop.team = playerObj.team;
           if (!logs || !logs.length) continue;
+          const propHome = toAbbr(prop.homeTeam);
+          const propAway = toAbbr(prop.awayTeam);
+          const oppAbbr = prop.team === propHome ? propAway : prop.team === propAway ? propHome : null;
+          const matchup = propHome && propAway ? [propHome, propAway].sort().join('|') : null;
           const marketToStat = { points:'points', rebounds:'rebounds', assists:'assists', pra:'pra', passYards:'passYards', rushYards:'rushYards', recYards:'recYards', passRushYards:'passRushYards' };
           const statKey = marketToStat[prop.market] || (stat || prop.market);
           if (stat && statKey !== stat) continue;
@@ -307,7 +327,10 @@ const appHandler = async (req, res) => {
           }
           entries.push({
             sport: sp, date, gameId: prop.gameId, playerId: prop.playerId, playerName: prop.playerName,
-            team: prop.team, market: prop.market, stat: statKey, line: prop.line, overOdds: prop.overOdds, book: prop.book || prop.source || 'sportsbook', headshot: (playerObj && playerObj.headshot) || null, opponent: (prop.homeTeam && prop.team && prop.homeTeam.includes(prop.team)) ? prop.awayTeam : (prop.awayTeam && prop.team && prop.awayTeam.includes(prop.team)) ? prop.homeTeam : (prop.homeTeam !== prop.team ? prop.homeTeam : prop.awayTeam),
+            team: prop.team, market: prop.market, stat: statKey, line: prop.line, overOdds: prop.overOdds, book: prop.book || prop.source || 'sportsbook', headshot: (playerObj && playerObj.headshot) || null,
+            homeTeam: propHome, awayTeam: propAway, matchup,
+            matchupLabel: propAway && propHome ? `${propAway} @ ${propHome}` : null,
+            opponent: oppAbbr || prop.opponent || null,
             generated: prop.generated || false,
             hitRate: hr, window: `L${window}`,
             prediction: pred, edge, impliedProb: imp, ev, evRoi,

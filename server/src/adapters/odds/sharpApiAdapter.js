@@ -24,19 +24,36 @@ function mapMarket(mt) {
 
 const etDate = (iso) => iso ? new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) : null;
 
+// Free tier is 12 req/min — cache props briefly so repeated API calls
+// don't burn the rate limit re-paginating.
+const cache = {}; // per-sport: { at, props }
+const CACHE_TTL = 3 * 60e3;
+
 export const sharpApiAdapter = {
   sport: 'ALL',
   async getProps(sport, date) {
     const key = process.env.SHARP_API_KEY || process.env.SHARPAPI_KEY || config.sharpApiKey;
     if (!key) return null;
+    const hit = cache[sport];
+    if (hit && Date.now() - hit.at < CACHE_TTL) return hit.props;
     const sportParam = sport === 'NBA' ? 'basketball' : 'football';
     const league = sport === 'NBA' ? 'nba' : 'nfl';
     try {
-      const url = `https://api.sharpapi.io/api/v1/odds?sport=${sportParam}&league=${league}&limit=200`;
-      const res = await fetch(url, { headers: { 'X-API-Key': key }, signal: AbortSignal.timeout(15000) });
-      if (!res.ok) return null;
-      const data = await res.json();
-      const rows = data.data || [];
+      // Paginate — the API caps at 200 rows/page and has_more/next_offset.
+      // Cap at 8 pages to stay within the free tier's rate limit.
+      const rows = [];
+      let offset = 0;
+      for (let page = 0; page < 8; page++) {
+        const url = `https://api.sharpapi.io/api/v1/odds?sport=${sportParam}&league=${league}&limit=200&offset=${offset}`;
+        const res = await fetch(url, { headers: { 'X-API-Key': key }, signal: AbortSignal.timeout(15000) });
+        if (!res.ok) break;
+        const data = await res.json();
+        const batch = data.data || [];
+        rows.push(...batch);
+        const pg = data.pagination || {};
+        if (!pg.has_more || !batch.length) break;
+        offset = pg.next_offset ?? offset + batch.length;
+      }
       // Over and Under arrive as separate rows — group them into one prop.
       const grouped = new Map();
       for (const r of rows) {
@@ -72,7 +89,8 @@ export const sharpApiAdapter = {
         else g.underOdds = r.odds_american;
       }
       const props = [...grouped.values()];
-      return props.length ? props : null;
+      cache[sport] = { at: Date.now(), props: props.length ? props : null };
+      return cache[sport].props;
     } catch (e) {
       console.error('sharpApiAdapter err:', e.message);
       return null;

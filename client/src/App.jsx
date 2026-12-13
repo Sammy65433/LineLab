@@ -588,6 +588,20 @@ function BoardPage({ sport: sportProp, initialTeam, initialGame, initialDate }) 
             <option value="hitRate">Hit rate</option>
             <option value="edge">Edge</option>
           </select>
+          {data && data.entries && (() => {
+            const seen = new Map();
+            for (const e of data.entries) if (e.matchup && e.matchupLabel && !seen.has(e.matchup)) seen.set(e.matchup, e.matchupLabel);
+            const opts = [...seen.entries()].sort((a,b)=>a[1].localeCompare(b[1]));
+            return opts.length ? (
+              <>
+                <label>Matchup</label>
+                <select value={gameFilter} onChange={e=>setGameFilter(e.target.value)}>
+                  <option value="">All matchups</option>
+                  {opts.map(([k,l]) => <option key={k} value={k}>{l}</option>)}
+                </select>
+              </>
+            ) : null;
+          })()}
           <button onClick={load}>{loading?'Loading...':'Refresh'}</button>
           <button onClick={() => api.parlay(sport==='ALL'?'NBA':sport, 6).then(setParlay).catch(()=>{})}>6-Leg Parlay</button>
 
@@ -700,7 +714,7 @@ function BoardPage({ sport: sportProp, initialTeam, initialGame, initialDate }) 
           {(() => {
             const bySport = {};
             let filteredEntries = teamFilter ? data.entries.filter(e => e.team === teamFilter) : data.entries;
-            if (gameFilter) filteredEntries = filteredEntries.filter(e => e.gameId === gameFilter);
+            if (gameFilter) filteredEntries = filteredEntries.filter(e => e.matchup === gameFilter);
             if (playerFilter) filteredEntries = filteredEntries.filter(e => e.playerName === playerFilter);
             if (limit < 9999) filteredEntries = filteredEntries.slice(0, limit);
             for (const e of filteredEntries) {
@@ -1284,8 +1298,13 @@ function GamesPage({ setSport, setBoardTeamFilter, setBoardGameFilter, setBoardD
                   <img src={'https://a.espncdn.com/i/teamlogos/' + (label==='NBA'?'nba':'nfl') + '/500/' + (g.homeTeam||'').toLowerCase() + '.png'} alt='' style={{width:20,height:20,objectFit:'contain'}} onError={ev=>ev.target.style.display='none'} />
                   {g.homeTeam}
                 </td>
-                <td className="muted">{g.status || 'Scheduled'}</td>
-                <td><button onClick={() => { setBoardTeamFilter(g.homeTeam); setBoardGameFilter(g.id || g.gameId); setBoardDate(g.date || selectedDate); setSport(label==='NBA'?'NBA':'NFL'); setView('board'); }} style={{fontSize:10,padding:'2px 6px'}}>View props</button></td>
+                <td className="muted">
+                  {g.status || 'Scheduled'}
+                  {g.homeScore != null && g.awayScore != null && String(g.status || '').toLowerCase() !== 'scheduled' && (
+                    <span style={{fontWeight:700,color:'var(--text)',marginLeft:6}}>{g.awayScore}–{g.homeScore}</span>
+                  )}
+                </td>
+                <td><button onClick={() => { setBoardTeamFilter(''); setBoardGameFilter([g.awayTeam, g.homeTeam].filter(Boolean).sort().join('|')); setBoardDate(g.date || selectedDate); setSport(label==='NBA'?'NBA':'NFL'); setView('board'); }} style={{fontSize:10,padding:'2px 6px'}}>View props</button></td>
               </tr>
             ))}
           </tbody>
