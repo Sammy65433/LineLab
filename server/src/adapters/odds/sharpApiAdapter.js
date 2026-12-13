@@ -34,17 +34,18 @@ export const sharpApiAdapter = {
   async getProps(sport, date) {
     const key = process.env.SHARP_API_KEY || process.env.SHARPAPI_KEY || config.sharpApiKey;
     if (!key) return null;
-    const hit = cache[sport];
+    const ckey = `${sport}|${date}`;
+    const hit = cache[ckey];
     if (hit && Date.now() - hit.at < CACHE_TTL) return hit.props;
     const sportParam = sport === 'NBA' ? 'basketball' : 'football';
     const league = sport === 'NBA' ? 'nba' : 'nfl';
     try {
+      // Server-side filters: player props, main lines only, requested date.
       // Paginate — the API caps at 200 rows/page and has_more/next_offset.
-      // Cap at 8 pages to stay within the free tier's rate limit.
       const rows = [];
       let offset = 0;
       for (let page = 0; page < 8; page++) {
-        const url = `https://api.sharpapi.io/api/v1/odds?sport=${sportParam}&league=${league}&limit=200&offset=${offset}`;
+        const url = `https://api.sharpapi.io/api/v1/odds?sport=${sportParam}&league=${league}&is_player_prop=true&is_main_line=true&date=${date}&limit=200&offset=${offset}`;
         const res = await fetch(url, { headers: { 'X-API-Key': key }, signal: AbortSignal.timeout(15000) });
         if (!res.ok) break;
         const data = await res.json();
@@ -89,8 +90,8 @@ export const sharpApiAdapter = {
         else g.underOdds = r.odds_american;
       }
       const props = [...grouped.values()];
-      cache[sport] = { at: Date.now(), props: props.length ? props : null };
-      return cache[sport].props;
+      cache[ckey] = { at: Date.now(), props: props.length ? props : null };
+      return cache[ckey].props;
     } catch (e) {
       console.error('sharpApiAdapter err:', e.message);
       return null;
