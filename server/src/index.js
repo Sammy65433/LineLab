@@ -223,25 +223,48 @@ const appHandler = async (req, res) => {
       const logs = await getGameLogs(sport, id);
       // defense ranks
       const players = await listPlayers(sport, '');
+      const posById = {};
+      for (const p of players) posById[p.id] = positionBucket(p.position, sport);
+      const pBucket = posById[id] || null;
       let allLogs = [];
+      const posAgg = {}; // 'POS|TEAM' -> {sum, n} of stat allowed to that position
       for (const p of players) {
         const gl = await getGameLogs(sport, p.id);
+        const pb = posById[p.id];
+        for (const g of gl) {
+          const mins = g.minutes ?? g.snaps ?? 0;
+          if (pb && mins && mins >= minMinutes && g.opponent) {
+            const t = (posAgg[pb + '|' + g.opponent] ??= { sum: 0, n: 0 });
+            t.sum += statValue(g, stat);
+            t.n += 1;
+          }
+        }
         allLogs = allLogs.concat(gl.map(g => ({...g})));
       }
       const { ranks, total } = computeDefenseRanks(allLogs, stat);
       const opponentRank = opponent ? ranks[opponent] : null;
+      // opponent's defensive rank vs this player's position bucket
+      let oppPosRank = null, oppPosTotal = 0;
+      if (pBucket && opponent) {
+        const entries = Object.entries(posAgg)
+          .filter(([k]) => k.startsWith(pBucket + '|'))
+          .map(([k, t]) => ({ team: k.slice(pBucket.length + 1), avg: t.sum / t.n }));
+        entries.sort((a, b) => a.avg - b.avg);
+        oppPosTotal = entries.length;
+        const idx = entries.findIndex(e => e.team === opponent);
+        oppPosRank = idx >= 0 ? idx + 1 : null;
+      }
       const hh = opponent ? h2hGames(logs, opponent) : [];
+      const imp = q.odds ? impliedProbability(Number(q.odds)) : null;
       const pred = predictOver({
         games: logs, stat, line, minThreshold: minMinutes,
-        opponentRank, totalTeams: total, homeAway, h2hGamesList: hh,
+        opponentRank, totalTeams: total, oppPosRank, oppPosTotal,
+        homeAway, h2hGamesList: hh, marketProb: imp,
       });
       // value flag if odds provided
       let value = null;
-      if (q.odds) {
-        const imp = impliedProbability(Number(q.odds));
-        if (imp !== null) {
-          value = { impliedProb: Number(imp.toFixed(4)), edge: Number((pred.probability - imp).toFixed(4)), positive: pred.probability > imp };
-        }
+      if (imp !== null) {
+        value = { impliedProb: Number(imp.toFixed(4)), edge: Number((pred.probability - imp).toFixed(4)), positive: pred.probability > imp };
       }
       send(res, 200, { sport, playerId: id, stat, line, minMinutes, opponent, homeAway, prediction: pred, value, disclaimer: 'Estimated, not guaranteed' });
       return;
