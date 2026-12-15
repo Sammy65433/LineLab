@@ -88,12 +88,22 @@ async function loadRealLogs() {
     return logs;
   }
   const teams = NFL_TEAMS;
+  // NFL season= param is the season's start year. Fetch current + previous season
+  // so H2H/splits span ~2 seasons of games.
+  const nowD = new Date();
+  const curSeason = nowD.getMonth() >= 8 ? nowD.getFullYear() : nowD.getFullYear() - 1;
+  const prevSeason = curSeason - 1;
   const schedules = [];
   for (const t of teams) {
     const eid = ids[t.id];
     if (!eid) continue;
-    const sched = await getJson(`${SITE}/teams/${eid}/schedule?seasontype=2`);
-    if (sched?.events) schedules.push({ team: t.id, events: sched.events });
+    const [cur, prev] = await Promise.all([
+      getJson(`${SITE}/teams/${eid}/schedule?seasontype=2`),
+      getJson(`${SITE}/teams/${eid}/schedule?seasontype=2&season=${prevSeason}`),
+    ]);
+    for (const sched of [cur, prev]) {
+      if (sched?.events) schedules.push({ team: t.id, events: sched.events });
+    }
   }
   const events = new Map();
   const now = Date.now();

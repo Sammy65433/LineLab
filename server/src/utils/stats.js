@@ -86,3 +86,24 @@ export function h2hGames(games, opponent) {
   if (!opponent) return [];
   return (games || []).filter(g => g.opponent === opponent);
 }
+
+// Normalize roster position strings into buckets for position-based defensive rankings.
+export function positionBucket(pos, sport) {
+  const p = String(pos || '').toUpperCase().replace(/[^A-Z]/g, '');
+  if (!p) return null;
+  if (sport === 'NFL') {
+    if (p.includes('QB')) return 'QB';
+    if (p.includes('RB') || p === 'FB') return 'RB';
+    if (p.includes('WR')) return 'WR';
+    if (p.includes('TE')) return 'TE';
+    return null;
+  }
+  if (p.includes('PG')) return 'PG';
+  if (p.includes('SG')) return 'SG';
+  if (p.includes('SF')) return 'SF';
+  if (p.includes('PF')) return 'PF';
+  if (p === 'C' || p.includes('FC') || p.includes('CF')) return 'C';
+  if (p === 'G') return 'G';
+  if (p === 'F') return 'F';
+  return null;
+}

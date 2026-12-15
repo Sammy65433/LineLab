@@ -8,7 +8,7 @@ const DEFAULT_LINES = {
   points:[15,20,25,30], rebounds:[5,8,10,12], assists:[5,8,10,12], pra:[30,35,40,45],
   passYards:[200,250,300,350], rushYards:[30,50,70,90], recYards:[30,50,70,90], passRushYards:[250,300,350,400],
 };
-function fmtDate(d) { if (!d) return ''; const dt = new Date(d + 'T12:00:00'); return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+function fmtDate(d) { if (!d) return ''; const dt = new Date(d + 'T12:00:00'); return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
 const STAT_LABEL = {
   points:'Points', rebounds:'Rebounds', assists:'Assists', pra:'PRA',
   passYards:'Pass Yards', rushYards:'Rush Yards', recYards:'Rec Yards', passRushYards:'Pass+Rush Yards', rushRecYards:'Rush+Rec Yards', anytimeTD:'Anytime TD',
@@ -129,6 +129,7 @@ function PlayerPage({ sport: sportProp }) {
   const [teamRank, setTeamRank] = useState(null);
   const [oppRank, setOppRank] = useState(null);
   const [oppRanks, setOppRanks] = useState(null);
+  const [posRanks, setPosRanks] = useState(null);
   const [lines, setLines] = useState(DEFAULT_LINES['points']);
   const [lineInput, setLineInput] = useState('');
   const [windows, setWindows] = useState([15,10,5]);
@@ -181,6 +182,10 @@ function PlayerPage({ sport: sportProp }) {
     }).catch(()=>{});
   }, [sport, opponent, minMinutes]);
 
+  useEffect(() => {
+    api.positionRanks(sport, stat, minMinutes).then(setPosRanks).catch(()=>setPosRanks(null));
+  }, [sport, stat, minMinutes]);
+
   const loadHitRates = async () => {
     if (!playerId) return;
     const d = await api.hitrates(sport, playerId, stat, lines, windows, minMinutes);
@@ -212,6 +217,12 @@ function PlayerPage({ sport: sportProp }) {
   // chart data: last 15 eligible+ineligible? show all recent 15 games
   const chartGames = logs.slice(0,15).reverse();
 
+  const playerPos = players.find(p=>p.id===playerId)?.position;
+  const pBucket = posBucketClient(playerPos, sport);
+  const oppPosRank = (pBucket && opponent)
+    ? (posRanks?.positions?.[pBucket] || []).find(t => t.team === opponent)
+    : null;
+
   return (
     <div>
       <div className="panel">
@@ -229,7 +240,7 @@ function PlayerPage({ sport: sportProp }) {
           </select>
           <select value={playerId} onChange={e=>setPlayerId(e.target.value)}>
             <option value="">-- select --</option>
-            {players.filter(p => !teamFilter || p.team === teamFilter).map(p => <option key={p.id} value={p.id}>{p.name} ({p.team})</option>)}
+            {players.filter(p => !teamFilter || p.team === teamFilter).map(p => <option key={p.id} value={p.id}>{p.name} ({p.team}{p.position ? ' · ' + p.position : ''})</option>)}
           </select>
           <label>Stat</label>
           <select value={stat} onChange={e=>{setStat(e.target.value); setLines(DEFAULT_LINES[e.target.value] || lines);}}>
@@ -261,6 +272,9 @@ function PlayerPage({ sport: sportProp }) {
             )}
             {oppRank && (
               <div className="card"><div className="muted">Opp def rank</div><div style={{fontWeight:700}}>#{oppRank.defensiveRank} ({oppRank.defAvgAllowed} allowed)</div></div>
+            )}
+            {oppPosRank && (
+              <div className="card"><div className="muted">Opp rank vs {pBucket}</div><div style={{fontWeight:700}}>#{oppPosRank.rank} ({oppPosRank.avgAllowed} allowed)</div><div className="muted" style={{fontSize:10}}>{oppPosRank.games} games vs {pBucket}s</div></div>
             )}
             {oppRanks && (
               <div className="card" style={{minWidth:200}}>
@@ -511,6 +525,26 @@ function PlayerPage({ sport: sportProp }) {
       )}
     </div>
   );
+}
+
+function posBucketClient(pos, sport) {
+  const p = String(pos || '').toUpperCase().replace(/[^A-Z]/g, '');
+  if (!p) return null;
+  if (sport === 'NFL') {
+    if (p.includes('QB')) return 'QB';
+    if (p.includes('RB') || p === 'FB') return 'RB';
+    if (p.includes('WR')) return 'WR';
+    if (p.includes('TE')) return 'TE';
+    return null;
+  }
+  if (p.includes('PG')) return 'PG';
+  if (p.includes('SG')) return 'SG';
+  if (p.includes('SF')) return 'SF';
+  if (p.includes('PF')) return 'PF';
+  if (p === 'C' || p.includes('FC') || p.includes('CF')) return 'C';
+  if (p === 'G') return 'G';
+  if (p === 'F') return 'F';
+  return null;
 }
 
 function statValueSafe(g, stat) {
@@ -1023,6 +1057,46 @@ function KalshiPage() {
 }
 
 
+function DefensePosTable({ data }) {
+  const posOrder = { NBA: ['PG','SG','SF','PF','C','G','F'], NFL: ['QB','RB','WR','TE'] };
+  const order = posOrder[data.sport] || Object.keys(data.positions);
+  const posKeys = order.filter(p => data.positions[p] && data.positions[p].length);
+  if (!posKeys.length) return <div className="muted">No position data available yet.</div>;
+  const teams = [...new Set(posKeys.flatMap(p => data.positions[p].map(t => t.team)))].sort();
+  const lookup = {};
+  for (const p of posKeys) for (const t of data.positions[p]) lookup[p + '|' + t.team] = t;
+  const rankColor = (rank, total) => {
+    const pct = rank / total;
+    return pct <= 0.34 ? '#22c55e' : pct >= 0.67 ? '#ef4444' : 'var(--text)';
+  };
+  return (
+    <div style={{overflowX:'auto'}}>
+      <table>
+        <thead><tr><th>Team</th>{posKeys.map(p => <th key={p}>{p}</th>)}</tr></thead>
+        <tbody>
+          {teams.map(team => (
+            <tr key={team}>
+              <td style={{fontWeight:600}}>{team}</td>
+              {posKeys.map(p => {
+                const e = lookup[p + '|' + team];
+                if (!e) return <td key={p} className="muted">—</td>;
+                return (
+                  <td key={p} style={{color: rankColor(e.rank, data.positions[p].length)}} title={`${e.avgAllowed} ${STAT_LABEL[data.stat]?.toLowerCase() || data.stat} allowed · ${e.games} games`}>
+                    #{e.rank} <span className="muted" style={{fontSize:10}}>{e.avgAllowed}</span>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="muted" style={{fontSize:11,marginTop:6}}>
+        # = defensive rank vs that position for {STAT_LABEL[data.stat] || data.stat} (1 = allows fewest = best defense). Number = avg allowed per game. Green = strong defense, red = weak defense (good matchup for overs).
+      </div>
+    </div>
+  );
+}
+
 function CheatsheetPage({ sport }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -1030,6 +1104,13 @@ function CheatsheetPage({ sport }) {
   const [minHitRate, setMinHitRate] = useState(0);
   const [teamFilter, setTeamFilter] = useState('');
   const [statFilter, setStatFilter] = useState('');
+  const [defData, setDefData] = useState(null);
+  const [defStat, setDefStat] = useState(sport === 'NBA' ? 'points' : 'passRushYards');
+  useEffect(() => { setDefStat(sport === 'NBA' ? 'points' : 'passRushYards'); }, [sport]);
+  useEffect(() => {
+    const minM = sport === 'NBA' ? 15 : 10;
+    api.positionRanks(sport, defStat, minM).then(setDefData).catch(() => setDefData(null));
+  }, [sport, defStat]);
   // default to a single team (user picks others via the dropdown) instead of showing all teams
   useEffect(() => {
     if (!teamFilter && data && data.entries && data.entries.length) {
@@ -1115,6 +1196,18 @@ function CheatsheetPage({ sport }) {
           </table>
         </div>
       ))}
+      {defData && defData.positions && (
+        <div className="panel" style={{marginTop:12}}>
+          <h3>🛡️ Defense vs Position</h3>
+          <div className="row" style={{marginBottom:8}}>
+            <label>Stat</label>
+            <select value={defStat} onChange={e=>setDefStat(e.target.value)}>
+              {(sport === 'NBA' ? NBA_STATS : NFL_STATS).map(s => <option key={s} value={s}>{STAT_LABEL[s]}</option>)}
+            </select>
+          </div>
+          <DefensePosTable data={defData} />
+        </div>
+      )}
       {data && data.error && <div className="warn">{data.error}</div>}
       <div className="warn" style={{marginTop:8}}>Estimated, not guaranteed.</div>
     </div>

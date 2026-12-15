@@ -167,18 +167,32 @@ async function loadLogs() {
   if (state.logs && fresh(state.logsAt, TTL.logs)) return state.logs;
   return once('logs', async () => {
     const teams = await loadTeams();
-    const schedules = await mapLimit(teams, CONCURRENCY, t => getJson(`${SITE}/teams/${t.espnId}/schedule?seasontype=2`));
+    // NBA season= param is the ending calendar year (2026-27 season -> 2027).
+    // Fetch current season plus the previous one so H2H/splits have ~2 seasons of games.
+    const nowD = new Date();
+    const curSeasonEnd = nowD.getMonth() >= 9 ? nowD.getFullYear() + 1 : nowD.getFullYear();
+    const prevSeason = curSeasonEnd - 1;
+    const schedules = await mapLimit(teams, CONCURRENCY, async t => {
+      const [cur, prev] = await Promise.all([
+        getJson(`${SITE}/teams/${t.espnId}/schedule?seasontype=2`),
+        getJson(`${SITE}/teams/${t.espnId}/schedule?seasontype=2&season=${prevSeason}`).catch(() => null),
+      ]);
+      return [cur, prev];
+    });
     const events = new Map();
     const now = Date.now();
-    for (const s of schedules) {
-      const done = (s.events || [])
-        .filter(ev => {
-          const completed = ev.competitions?.[0]?.status?.type?.completed ?? ev.status?.type?.completed;
-          return completed !== false && new Date(ev.date).getTime() < now;
-        })
-        .sort((a, b) => new Date(b.date) - new Date(a.date))
-        .slice(0, MAX_GAMES_PER_TEAM);
-      for (const ev of done) events.set(ev.id, ev);
+    for (const pair of schedules) {
+      for (const s of pair) {
+        if (!s) continue;
+        const done = (s.events || [])
+          .filter(ev => {
+            const completed = ev.competitions?.[0]?.status?.type?.completed ?? ev.status?.type?.completed;
+            return completed !== false && new Date(ev.date).getTime() < now;
+          })
+          .sort((a, b) => new Date(b.date) - new Date(a.date))
+          .slice(0, MAX_GAMES_PER_TEAM);
+        for (const ev of done) events.set(ev.id, ev);
+      }
     }
     const list = [...events.values()];
     const logs = {};

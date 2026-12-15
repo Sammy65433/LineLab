@@ -3,7 +3,7 @@ import { URL } from 'node:url';
 import { config } from './config.js';
 import { db } from './db.js';
 import { listPlayers, getPlayer, getGameLogs, getSchedule, getTeams, getOddsProps } from './services/dataService.js';
-import { computeDefenseRanks, defenseBucket, eligibleGames, hitRate, h2hGames, statValue, minutesOf } from './utils/stats.js';
+import { computeDefenseRanks, defenseBucket, eligibleGames, hitRate, h2hGames, positionBucket, statValue, minutesOf } from './utils/stats.js';
 import { predictOver, impliedProbability } from './utils/prediction.js';
 import { nbaAdapter, nflAdapter } from './adapters/index.js';
 import { espnNbaAdapter } from './adapters/nba/espnNbaAdapter.js';
@@ -583,6 +583,38 @@ const appHandler = async (req, res) => {
         defAvgAllowed: defSum[t] && defN[t] ? Number((defSum[t]/defN[t]).toFixed(1)) : null,
       })).sort((a,b)=> (a.offensiveRank||99)-(b.offensiveRank||99));
       send(res, 200, { sport, stat, minMinutes, teams: result });
+      return;
+    }
+
+    // Defensive ranks broken down by the position of the player being defended.
+    if (path === '/api/position-ranks') {
+      const sport = (q.sport || 'NBA').toUpperCase();
+      const stat = q.stat || (sport==='NBA'?'points':'passRushYards');
+      const minMinutes = Number(q.minMinutes || (sport==='NBA'?config.minMinutesNba:config.minSnapsNfl));
+      const players = await listPlayers(sport, '');
+      const agg = {}; // pos -> defTeam -> {sum, n}
+      for (const p of players) {
+        const pos = positionBucket(p.position, sport);
+        if (!pos) continue;
+        const logs = await getGameLogs(sport, p.id);
+        for (const g of logs) {
+          const mins = g.minutes ?? g.snaps ?? 0;
+          if (!mins || mins < minMinutes || !g.opponent) continue;
+          const t = ((agg[pos] ??= {})[g.opponent] ??= { sum: 0, n: 0 });
+          t.sum += statValue(g, stat);
+          t.n += 1;
+        }
+      }
+      const positions = {};
+      for (const [pos, teams] of Object.entries(agg)) {
+        const arr = Object.entries(teams).map(([team, t]) => ({
+          team, avgAllowed: Number((t.sum / t.n).toFixed(1)), games: t.n,
+        }));
+        arr.sort((a, b) => a.avgAllowed - b.avgAllowed);
+        arr.forEach((t, i) => { t.rank = i + 1; });
+        positions[pos] = arr;
+      }
+      send(res, 200, { sport, stat, minMinutes, positions });
       return;
     }
 

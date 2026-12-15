@@ -20,6 +20,7 @@ export const api = {
   teams: (sport) => get(`/teams?sport=${sport}`),
   roster: (sport, team, stat, minMinutes, limit=6) => get(`/teams/${sport}/${encodeURIComponent(team)}/roster?stat=${stat}&minMinutes=${minMinutes}&limit=${limit}`),
   ranks: (sport, stat, minMinutes) => get(`/teams/${sport}/ranks?stat=${stat}&minMinutes=${minMinutes}`),
+  positionRanks: (sport, stat, minMinutes) => get(`/position-ranks?sport=${sport}&stat=${stat}&minMinutes=${minMinutes}`),
   recommendedPra: (sport, period, minMinutes) => get(`/recommended-pra?sport=${sport}&period=${period}&minMinutes=${minMinutes}`),
   recommendedNfl: (minMinutes) => get(`/recommended-nfl?minMinutes=${minMinutes}`),
   parlay: (sport, n) => get(`/parlay?sport=${sport}&n=${n}`),
