@@ -81,15 +81,17 @@ export async function getGameLogs(sport, playerId) {
             player_id: playerId, game_id: g.gameId, sport, date: g.date, opponent: g.opponent, home_away: g.homeAway, minutes: g.minutes ?? g.snaps ?? null, snaps: g.snaps ?? null,
             points: g.points ?? null, rebounds: g.rebounds ?? null, assists: g.assists ?? null, pra: g.pra ?? null,
             pass_yards: g.passYards ?? null, rush_yards: g.rushYards ?? null, rec_yards: g.recYards ?? null, pass_rush_yards: g.passRushYards ?? null,
+            rush_rec_yards: g.rushRecYards ?? null, pass_td: g.passTD ?? null, rush_td: g.rushTD ?? null, rec_td: g.recTD ?? null,
           };
           if (existing) {
             db.prepare(`UPDATE player_game_stats SET date=@date, opponent=@opponent, home_away=@home_away, minutes=@minutes, snaps=@snaps,
               points=@points, rebounds=@rebounds, assists=@assists, pra=@pra, pass_yards=@pass_yards, rush_yards=@rush_yards,
-              rec_yards=@rec_yards, pass_rush_yards=@pass_rush_yards WHERE id=@id`)
+              rec_yards=@rec_yards, pass_rush_yards=@pass_rush_yards, rush_rec_yards=@rush_rec_yards,
+              pass_td=@pass_td, rush_td=@rush_td, rec_td=@rec_td WHERE id=@id`)
               .run({...vals, id: existing.id});
           } else {
-            db.prepare(`INSERT INTO player_game_stats(player_id,game_id,sport,date,opponent,home_away,minutes,snaps,points,rebounds,assists,pra,pass_yards,rush_yards,rec_yards,pass_rush_yards)
-              VALUES(@player_id,@game_id,@sport,@date,@opponent,@home_away,@minutes,@snaps,@points,@rebounds,@assists,@pra,@pass_yards,@rush_yards,@rec_yards,@pass_rush_yards)`)
+            db.prepare(`INSERT INTO player_game_stats(player_id,game_id,sport,date,opponent,home_away,minutes,snaps,points,rebounds,assists,pra,pass_yards,rush_yards,rec_yards,pass_rush_yards,rush_rec_yards,pass_td,rush_td,rec_td)
+              VALUES(@player_id,@game_id,@sport,@date,@opponent,@home_away,@minutes,@snaps,@points,@rebounds,@assists,@pra,@pass_yards,@rush_yards,@rec_yards,@pass_rush_yards,@rush_rec_yards,@pass_td,@rush_td,@rec_td)`)
               .run(vals);
           }
         }
@@ -102,7 +104,8 @@ export async function getGameLogs(sport, playerId) {
       gameId: r.game_id, date: r.date, opponent: r.opponent, homeAway: r.home_away,
       minutes: r.minutes, snaps: r.snaps, dnp: (r.minutes===0 && r.points===0 && r.pass_yards===0 && r.rec_yards===0 && r.rush_yards===0 && r.pass_rush_yards===0) ? (r.minutes===0) : false,
       points: r.points, rebounds: r.rebounds, assists: r.assists, pra: r.pra,
-      passYards: r.pass_yards, rushYards: r.rush_yards, recYards: r.rec_yards, passRushYards: r.passRushYards,
+      passYards: r.pass_yards, rushYards: r.rush_yards, recYards: r.rec_yards, passRushYards: r.pass_rush_yards,
+      rushRecYards: r.rush_rec_yards, passTD: r.pass_td, rushTD: r.rush_td, recTD: r.rec_td,
     }));
   });
 }

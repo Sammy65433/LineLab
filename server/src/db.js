@@ -48,6 +48,10 @@ CREATE TABLE IF NOT EXISTS player_game_stats (
   rush_yards REAL,
   rec_yards REAL,
   pass_rush_yards REAL,
+  rush_rec_yards REAL,
+  pass_td REAL,
+  rush_td REAL,
+  rec_td REAL,
   FOREIGN KEY(player_id) REFERENCES players(id)
 );
 CREATE INDEX IF NOT EXISTS idx_pgs_player ON player_game_stats(player_id, date);
@@ -78,6 +82,9 @@ CREATE TABLE IF NOT EXISTS teams (
 
 db.exec(schema);
 try { db.exec('ALTER TABLE players ADD COLUMN headshot TEXT'); } catch {}
+for (const col of ['rush_rec_yards REAL', 'pass_td REAL', 'rush_td REAL', 'rec_td REAL']) {
+  try { db.exec(`ALTER TABLE player_game_stats ADD COLUMN ${col}`); } catch {}
+}
 
 export function nowIso() { return new Date().toISOString(); }
 

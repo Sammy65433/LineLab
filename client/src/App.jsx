@@ -9,6 +9,7 @@ const DEFAULT_LINES = {
   passYards:[200,250,300,350], rushYards:[30,50,70,90], recYards:[30,50,70,90], passRushYards:[250,300,350,400],
 };
 function fmtDate(d) { if (!d) return ''; const dt = new Date(d + 'T12:00:00'); return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+function todayET() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); }
 const STAT_LABEL = {
   points:'Points', rebounds:'Rebounds', assists:'Assists', pra:'PRA',
   passYards:'Pass Yards', rushYards:'Rush Yards', recYards:'Rec Yards', passRushYards:'Pass+Rush Yards', rushRecYards:'Rush+Rec Yards', anytimeTD:'Anytime TD',
@@ -161,7 +162,7 @@ function PlayerPage({ sport: sportProp }) {
 
   useEffect(() => {
     if (!teamCode) return;
-    api.nextGame(sport, teamCode, new Date().toISOString().slice(0,10)).then(d => {
+    api.nextGame(sport, teamCode, todayET()).then(d => {
       setNextGame(d);
       if (d && d.opponent) setOpponent(d.opponent);
       if (d && d.homeAway) setHomeAway(d.homeAway);
@@ -465,12 +466,13 @@ function PlayerPage({ sport: sportProp }) {
                     <div style={{fontSize:24,fontWeight:700}}>{pred.prediction.projected}</div>
                   </div>
                   <div className="card">
-                    <div className="muted">Est. over probability</div>
+                    <div className="muted">Est. over probability {pred.prediction.probability >= 0.6 ? '👍' : pred.prediction.probability <= 0.4 ? '👎' : '😐'}</div>
                     <div style={{fontSize:24,fontWeight:700}}>{(pred.prediction.probability*100).toFixed(1)}%</div>
                     <div style={{marginTop:6,height:10,background:'#e5e7eb',borderRadius:5,overflow:'hidden'}}>
                       <div style={{height:'100%',width:(pred.prediction.probability*100)+'%',background: pred.prediction.probability>=0.6 ? 'linear-gradient(90deg,#22c55e,#16a34a)' : pred.prediction.probability>=0.4 ? 'linear-gradient(90deg,#eab308,#ca8a04)' : 'linear-gradient(90deg,#ef4444,#dc2626)',borderRadius:5,transition:'width 0.3s'}} />
                     </div>
-                    <div className="muted" style={{fontSize:10,marginTop:2}}>Green = likely over. Red = likely under. Yellow = toss-up.</div>
+                    <div className="muted" style={{fontSize:10,marginTop:2}}>👍 60%+ likely over · 😐 40–60% toss-up · 👎 under 40% likely under.</div>
+                    <div className="muted" style={{fontSize:10,marginTop:2}}>This is the model's estimated chance the player clears the line. It only matters relative to the book's price — check the Edge below: positive edge means the model likes the over more than the odds imply.</div>
                   </div>
                   <div className="card">
                     <div className="muted">Std dev (how much the stats bounce around)</div>
@@ -845,7 +847,7 @@ function TeamsPage({ sport: sportProp }) {
   useEffect(() => {
     if (!team) return;
     api.roster(sport, team, stat, minMinutes, 6).then(setData).catch(()=>{});
-    api.nextGame(sport, team, new Date().toISOString().slice(0,10)).then(setNext).catch(()=>{});
+    api.nextGame(sport, team, todayET()).then(setNext).catch(()=>{});
   }, [sport, team, stat, minMinutes]);
   useEffect(() => {
     if (!allRanks || !team) return;

@@ -10,7 +10,14 @@ export function statValue(game, stat) {
   };
   const key = direct[stat] || stat;
   if (stat === 'anytimeTD') return (game?.passTD||0)+(game?.rushTD||0)+(game?.recTD||0) >= 1 ? 1 : 0;
-  if (stat === 'rushRecYards') return (game?.rushYards||0)+(game?.recYards||0);
+  if (stat === 'passRushYards') {
+    const v = game?.passRushYards;
+    return v != null ? Number(v) : (Number(game?.passYards)||0)+(Number(game?.rushYards)||0);
+  }
+  if (stat === 'rushRecYards') {
+    const v = game?.rushRecYards;
+    return v != null ? Number(v) : (Number(game?.rushYards)||0)+(Number(game?.recYards)||0);
+  }
   if (game && game[key] !== undefined && game[key] !== null) return Number(game[key]);
   const snake = String(stat).replace(/([A-Z])/g, '_$1').toLowerCase();
   if (game && game[snake] !== undefined && game[snake] !== null) return Number(game[snake]);
