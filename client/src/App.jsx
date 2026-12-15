@@ -201,7 +201,7 @@ function PlayerPage({ sport: sportProp }) {
 
   const loadPred = async (line) => {
     if (!playerId) return;
-    const d = await api.prediction(sport, playerId, stat, line, minMinutes, homeAway, opponent || undefined, odds || undefined);
+    const d = await api.prediction(sport, playerId, stat, line, minMinutes, homeAway, opponent || undefined, odds || undefined, nextGame?.date);
     setPred(d);
   };
 

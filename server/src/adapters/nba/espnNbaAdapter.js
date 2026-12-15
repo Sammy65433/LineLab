@@ -262,6 +262,7 @@ export const espnNbaAdapter = {
         ppg: +(t.pf / t.games).toFixed(1), oppPpg: +(t.pa / t.games).toFixed(1),
         ortg: per100 ? +(100 * t.pf / t.poss).toFixed(1) : null,
         drtg: per100 ? +(100 * t.pa / t.poss).toFixed(1) : null,
+        pace: t.possGames ? +(t.poss / t.possGames).toFixed(1) : null,
       };
     });
     const per100 = rows.length > 0 && rows.every(r => r.ortg != null);

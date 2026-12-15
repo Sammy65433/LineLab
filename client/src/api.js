@@ -11,7 +11,7 @@ export const api = {
   logs: (sport, id, minMinutes) => get(`/players/${sport}/${encodeURIComponent(id)}/logs?minMinutes=${minMinutes}`),
   hitrates: (sport, id, stat, lines, windows, minMinutes) => get(`/players/${sport}/${encodeURIComponent(id)}/hitrates?stat=${stat}&lines=${lines.join(',')}&windows=${windows.join(',')}&minMinutes=${minMinutes}`),
   splits: (sport, id, stat, line, minMinutes, opponent) => get(`/players/${sport}/${encodeURIComponent(id)}/splits?stat=${stat}&line=${line}&minMinutes=${minMinutes}${opponent?`&opponent=${opponent}`:''}`),
-  prediction: (sport, id, stat, line, minMinutes, homeAway, opponent, odds) => get(`/players/${sport}/${encodeURIComponent(id)}/prediction?stat=${stat}&line=${line}&minMinutes=${minMinutes}&homeAway=${homeAway}${opponent?`&opponent=${opponent}`:''}${odds?`&odds=${odds}`:''}`),
+  prediction: (sport, id, stat, line, minMinutes, homeAway, opponent, odds, date) => get(`/players/${sport}/${encodeURIComponent(id)}/prediction?stat=${stat}&line=${line}&minMinutes=${minMinutes}&homeAway=${homeAway}${opponent?`&opponent=${opponent}`:''}${odds?`&odds=${odds}`:''}${date?`&date=${date}`:''}`),
   games: (sport, date) => get(`/games?sport=${sport}&date=${date}`),
   board: (params) => {
     const qs = new URLSearchParams(params).toString();

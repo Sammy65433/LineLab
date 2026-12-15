@@ -40,6 +40,11 @@ export function predictOver({
   homeAway,
   h2hGamesList,
   marketProb,
+  restFactor = 1,
+  paceFactor = 1,
+  usageBoost = 1,
+  lineMoveFactor = 1,
+  extras = null,
 }) {
   const elig = eligibleGames(games, minThreshold);
   const l5 = elig.slice(0, 5);
@@ -109,7 +114,7 @@ export function predictOver({
     minFactor = Math.max(0.85, Math.min(1.15, minFactor * h2hMinFactor));
   }
 
-  const projected = base * oppFactor * posFactor * haFactor * minFactor;
+  const projected = base * oppFactor * posFactor * haFactor * minFactor * restFactor * paceFactor * usageBoost * lineMoveFactor;
 
   const sd = stdDev(elig, stat);
   const sdUse = sd > 0 ? sd : Math.max(0.1 * (seasonAvg || 1), 0.5);
@@ -160,6 +165,7 @@ export function predictOver({
     },
     h2h: { n: h2hN, avg: h2hAvg !== null ? Number(h2hAvg.toFixed(2)) : null, avgMinutes: h2hMinAvg !== null ? Number(h2hMinAvg.toFixed(1)) : null, weight: h2hWeight },
     market,
+    extras,
     advanced: { per36, perSnap, consistencyCV: cv, trendL5vsL15: trend, minutesPerGame: elig.length ? Number((minsTotal/elig.length).toFixed(1)) : null },
     disclaimer: 'Estimated, not guaranteed',
   };

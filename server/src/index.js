@@ -226,13 +226,16 @@ const appHandler = async (req, res) => {
       const posById = {};
       for (const p of players) posById[p.id] = positionBucket(p.position, sport);
       const pBucket = posById[id] || null;
+      const myTeam = players.find(p => p.id === id)?.team || null;
       let allLogs = [];
       const posAgg = {}; // 'POS|TEAM' -> {sum, n} of stat allowed to that position
+      const minSum = {}, minCount = {}; // per-player minutes totals (for injury weighting)
       for (const p of players) {
         const gl = await getGameLogs(sport, p.id);
         const pb = posById[p.id];
         for (const g of gl) {
           const mins = g.minutes ?? g.snaps ?? 0;
+          if (mins) { minSum[p.id] = (minSum[p.id] || 0) + mins; minCount[p.id] = (minCount[p.id] || 0) + 1; }
           if (pb && mins && mins >= minMinutes && g.opponent) {
             const t = (posAgg[pb + '|' + g.opponent] ??= { sum: 0, n: 0 });
             t.sum += statValue(g, stat);
@@ -256,10 +259,81 @@ const appHandler = async (req, res) => {
       }
       const hh = opponent ? h2hGames(logs, opponent) : [];
       const imp = q.odds ? impliedProbability(Number(q.odds)) : null;
+
+      // --- rest / back-to-back (days since player's last logged game vs game date) ---
+      let restFactor = 1, restInfo = null;
+      if (q.date && logs.length) {
+        const gameTs = new Date(q.date + 'T12:00:00Z').getTime();
+        const last = logs.map(g => g.date).filter(Boolean).sort().reverse()[0];
+        if (last) {
+          const restDays = Math.round((gameTs - new Date(last + 'T12:00:00Z').getTime()) / 86400000);
+          if (sport === 'NBA') restFactor = restDays <= 1 ? 0.96 : restDays === 2 ? 0.99 : 1;
+          else restFactor = restDays <= 4 ? 0.97 : restDays >= 8 ? 1.01 : 1;
+          restInfo = { gameDate: q.date, lastGameDate: last, days: restDays, factor: Number(restFactor.toFixed(3)) };
+        }
+      }
+
+      // --- pace matchup (NBA only; NFL has no possession data) ---
+      let paceFactor = 1, paceInfo = null;
+      if (sport === 'NBA' && myTeam && opponent) {
+        try {
+          const a = nbaAdapter();
+          if (typeof a.getTeamRatings === 'function') {
+            const ratings = await a.getTeamRatings();
+            const rt = (ratings.teams || []).find(t => t.team === myTeam);
+            const ro = (ratings.teams || []).find(t => t.team === opponent);
+            if (rt?.pace != null && ro?.pace != null) {
+              const avgPace = (rt.pace + ro.pace) / 2;
+              paceFactor = Math.max(0.95, Math.min(1.05, avgPace / 100));
+              paceInfo = { teamPace: rt.pace, oppPace: ro.pace, avg: Number(avgPace.toFixed(1)), factor: Number(paceFactor.toFixed(3)) };
+            }
+          }
+        } catch {}
+      }
+
+      // --- teammate injuries: out/doubtful teammates boost usage, weighted by their avg minutes ---
+      let usageBoost = 1, injuryInfo = null;
+      try {
+        const a = sport === 'NBA' ? nbaAdapter() : nflAdapter();
+        const injuries = typeof a.getInjuries === 'function' ? await a.getInjuries() : null;
+        if (injuries && myTeam) {
+          const out = [];
+          for (const p of players) {
+            if (p.team !== myTeam || p.id === id) continue;
+            const inj = injuries.byId?.[p.id] || injuries.byName?.[p.name?.toLowerCase()];
+            if (!inj || !/out|ir|doubtful|reserve/i.test(inj.status || '')) continue;
+            const avgMin = minCount[p.id] ? minSum[p.id] / minCount[p.id] : 0;
+            out.push({ name: p.name, status: inj.status, weight: Math.min(1.2, avgMin / 30 || 0.3) });
+          }
+          if (out.length) {
+            const w = out.reduce((a2, x) => a2 + x.weight, 0);
+            usageBoost = 1 + Math.min(0.06, 0.025 * w);
+            out.sort((x, y) => y.weight - x.weight);
+            injuryInfo = { count: out.length, boostPct: Number(((usageBoost - 1) * 100).toFixed(1)), top: out.slice(0, 3).map(x => ({ name: x.name, status: x.status })) };
+          }
+        }
+      } catch {}
+
+      // --- line movement: compare newest vs oldest book line in last 72h ---
+      let lineMoveFactor = 1, lineMoveInfo = null;
+      try {
+        const rows = db.prepare('SELECT line, fetched_at FROM odds_lines WHERE player_id=? AND market=? AND sport=? ORDER BY fetched_at ASC').all(id, stat, sport);
+        const recent = rows.filter(r => Date.now() - new Date(r.fetched_at).getTime() < 72 * 3600e3);
+        if (recent.length >= 2) {
+          const delta = recent[recent.length - 1].line - recent[0].line;
+          const base = Math.abs(recent[recent.length - 1].line) || 1;
+          const pct = (delta / base) * 100;
+          lineMoveFactor = 1 + Math.max(-0.02, Math.min(0.02, pct * 0.004));
+          lineMoveInfo = { from: recent[0].line, to: recent[recent.length - 1].line, delta: Number(delta.toFixed(1)), samples: recent.length, factor: Number(lineMoveFactor.toFixed(3)) };
+        }
+      } catch {}
+
       const pred = predictOver({
         games: logs, stat, line, minThreshold: minMinutes,
         opponentRank, totalTeams: total, oppPosRank, oppPosTotal,
         homeAway, h2hGamesList: hh, marketProb: imp,
+        restFactor, paceFactor, usageBoost, lineMoveFactor,
+        extras: { rest: restInfo, pace: paceInfo, teammateInjuries: injuryInfo, lineMovement: lineMoveInfo },
       });
       // value flag if odds provided
       let value = null;
