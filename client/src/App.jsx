@@ -572,7 +572,7 @@ function BoardPage({ sport: sportProp, initialTeam, initialGame, initialDate }) 
 
           <span className="muted" style={{fontWeight:700}}>{sport}</span>
           <label>Stat</label>
-          <select value={stat} onChange={e=>{setStat(e.target.value); setLines(DEFAULT_LINES[e.target.value] || lines);}}>
+          <select value={stat} onChange={e=>setStat(e.target.value)}>
             <option value="">Any</option>
             {[...NBA_STATS,...NFL_STATS].map(s => <option key={s} value={s}>{STAT_LABEL[s]}</option>)}
           </select>
@@ -833,7 +833,7 @@ function TeamsPage({ sport: sportProp }) {
             {teams.map(t => <option key={t.id} value={t.id}>{t.name} ({t.id})</option>)}
           </select>
           <label>Stat</label>
-          <select value={stat} onChange={e=>{setStat(e.target.value); setLines(DEFAULT_LINES[e.target.value] || lines);}}>
+          <select value={stat} onChange={e=>setStat(e.target.value)}>
             {stats.map(s => <option key={s} value={s}>{STAT_LABEL[s]}</option>)}
           </select>
           <label>Min {sport==='NBA'?'minutes':'snaps'}</label>
